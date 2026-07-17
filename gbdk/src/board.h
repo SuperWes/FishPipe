@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define BOARD_WIDTH 3u
+#define BOARD_WIDTH 4u
 #define BOARD_HEIGHT 6u
 #define BOARD_CELLS (BOARD_WIDTH * BOARD_HEIGHT)
 
@@ -17,7 +17,8 @@ typedef enum PipePiece {
     PIECE_DOWN_LEFT = 3,
     PIECE_UP_RIGHT = 4,
     PIECE_UP_LEFT = 5,
-    PIECE_COUNT = 6
+    PIECE_JUNK = 6,
+    PIECE_COUNT = 7
 } PipePiece;
 
 typedef enum PipeDirection {
@@ -62,6 +63,11 @@ uint8_t board_trace_route(
 );
 
 void board_clear_path(Board *board, const uint8_t *path, uint8_t path_length);
+void board_clear_path_and_adjacent_junk(
+    Board *board,
+    const uint8_t *path,
+    uint8_t path_length
+);
 void board_compact(Board *board);
 
 #endif

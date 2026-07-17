@@ -10,31 +10,64 @@
 #include "board.h"
 #include "bubble.h"
 #include "fish.h"
+#include "junk_bg.h"
+#include "junk_sprite.h"
 #include "pipes_bg.h"
 #include "pipes_sprite.h"
 #include "playfield.h"
+#include "rules.h"
+#include "scores.h"
 #include "title.h"
+#include "title_seaweed.h"
 
 #define FONT_TILE_COUNT 36u
 
 #define TITLE_TILE_BASE FONT_TILE_COUNT
 #define PLAYFIELD_TILE_BASE FONT_TILE_COUNT
 #define PIPE_BACKGROUND_TILE_BASE (PLAYFIELD_TILE_BASE + playfield_TILE_COUNT)
+#define JUNK_BACKGROUND_TILE_BASE \
+    (PIPE_BACKGROUND_TILE_BASE + pipes_bg_TILE_COUNT)
 
 #define FISH_SPRITE_TILE_BASE 0u
 #define PIPE_SPRITE_TILE_BASE (FISH_SPRITE_TILE_BASE + fish_TILE_COUNT)
-#define BUBBLE_SPRITE_TILE_BASE (PIPE_SPRITE_TILE_BASE + pipes_sprite_TILE_COUNT)
+#define JUNK_SPRITE_TILE_BASE \
+    (PIPE_SPRITE_TILE_BASE + pipes_sprite_TILE_COUNT)
+#define BUBBLE_SPRITE_TILE_BASE \
+    (JUNK_SPRITE_TILE_BASE + junk_sprite_TILE_COUNT)
+#define TITLE_SEAWEED_SPRITE_TILE_BASE \
+    (BUBBLE_SPRITE_TILE_BASE + bubble_TILE_COUNT)
 
 #define FISH_OAM_BASE 0u
 #define ACTIVE_PIPE_OAM_BASE 2u
 #define BUBBLE_OAM_BASE 4u
 #define OAM_USED 6u
 
-#define BOARD_TILE_X 10u
+#define TITLE_SEAWEED_LEFT_OAM_BASE 0u
+#define TITLE_SEAWEED_RIGHT_OAM_BASE 2u
+#define TITLE_SEAWEED_OAM_USED 4u
+
+#define BOARD_TILE_X 9u
 #define BOARD_TILE_Y 5u
 #define BOARD_TILE_WIDTH (BOARD_WIDTH * 2u)
 #define BOARD_TILE_HEIGHT (BOARD_HEIGHT * 2u)
+#define CONTRACT_ROW_COUNT (BOARD_HEIGHT - 1u)
+#define PLAYFIELD_BOARD_SOURCE_TILE_X 10u
+#define PLAYFIELD_BOARD_SOURCE_TILE_WIDTH 6u
+#define BOARD_LEFT_PIXEL_X (BOARD_TILE_X * 8u)
+#define BOARD_RIGHT_PIXEL_X (BOARD_LEFT_PIXEL_X + (BOARD_WIDTH * 16u))
 #define BOARD_BOTTOM_PIXEL_Y (15u * 8u)
+#define BOARD_TOP_PIXEL_Y \
+    (BOARD_BOTTOM_PIXEL_Y - ((BOARD_HEIGHT - 1u) * 16u))
+#define BOARD_END_PIXEL_Y (BOARD_BOTTOM_PIXEL_Y + 16u)
+#define INLET_TILE_X 7u
+#define INLET_LEFT_PIXEL_X (INLET_TILE_X * 8u)
+#define OUTLET_TILE_X 17u
+#define OUTLET_SECOND_TILE_X (OUTLET_TILE_X + 2u)
+#define NEXT_LABEL_TILE_X 16u
+#define NEXT_LABEL_TILE_Y 0u
+#define NEXT_LABEL_TILE_WIDTH 4u
+#define NEXT_PIECE_TILE_X 18u
+#define NEXT_PIECE_TILE_Y 1u
 #define SCREEN_TILE_WIDTH 20u
 #define SCREEN_TILE_HEIGHT 18u
 #define SCREEN_TILE_COUNT (SCREEN_TILE_WIDTH * SCREEN_TILE_HEIGHT)
@@ -43,20 +76,30 @@
 #define BKG_PALETTE_PIPE BKGF_CGB_PAL1
 #define BKG_PALETTE_TITLE BKGF_CGB_PAL2
 #define BKG_PALETTE_UI BKGF_CGB_PAL3
+#define BKG_PALETTE_JUNK BKGF_CGB_PAL4
 
 #define SPRITE_PALETTE_FISH OAMF_CGB_PAL0
 #define SPRITE_PALETTE_PIPE OAMF_CGB_PAL1
 #define SPRITE_PALETTE_BUBBLE OAMF_CGB_PAL2
-#define SPRITE_PALETTE_BOMB OAMF_CGB_PAL3
+#define SPRITE_PALETTE_JUNK OAMF_CGB_PAL3
+#define SPRITE_PALETTE_TITLE_SEAWEED OAMF_CGB_PAL4
 
 #define ACTIVE_START_PIXEL_Y 0u
-#define ACTIVE_FALL_FRAMES 3u
 #define ACTIVE_LOCK_FRAMES 24u
 #define BUBBLE_PIXELS_PER_FRAME 2u
 #define BUBBLE_GROW_FRAMES 15u
-#define BOMB_CHAIN_LENGTH 5u
+#define ROUTE_POP_FRAMES 8u
+#define ROUTE_FLASH_FRAMES 18u
+#define ROUTE_FLASH_INTERVAL 3u
+#define SCORE_FEEDBACK_FRAMES 60u
+#define TITLE_SEAWEED_FRAME_SHIFT 5u
+#define TITLE_SEAWEED_TILE_Y 14u
+#define TITLE_SEAWEED_CENTER_Y (15u * 8u)
+#define JUNK_ELIGIBLE_ROLL_SIDES 17u
+#define JUNK_ELIGIBLE_ROLL_WINS 3u
 #define FISH_MOUTH_PIXEL_X 30u
 #define OFFSCREEN_RIGHT_PIXEL_X ((SCREEN_TILE_WIDTH * 8u) + 8u)
+#define SRAM_START_ADDRESS 0xa000u
 
 #define RAND_RANGE_8BIT(random_value, range) \
     ((uint8_t)((((uint16_t)((random_value) & 0xffu)) * (range)) >> 8))
@@ -65,11 +108,30 @@ typedef enum GameState {
     GAME_TITLE = 0,
     GAME_PLAYING,
     GAME_ROUTE_ANIMATION,
-    GAME_OVER
+    GAME_ROUTE_POP,
+    GAME_ROUTE_FLASH,
+    GAME_OVER,
+    GAME_PAUSED,
+    GAME_HIGH_SCORES,
+    GAME_STORY_BRIEFING,
+    GAME_SHIFT_COMPLETE
 } GameState;
+
+typedef enum GameMode {
+    MODE_ARCADE = 0,
+    MODE_STORY
+} GameMode;
+
+typedef enum FeedbackKind {
+    FEEDBACK_NONE = 0,
+    FEEDBACK_SCORE,
+    FEEDBACK_FLUSH,
+    FEEDBACK_CONTRACT
+} FeedbackKind;
 
 static Board board;
 static GameState game_state;
+static GameState paused_game_state;
 
 static uint8_t joy_current;
 static uint8_t joy_previous;
@@ -77,17 +139,18 @@ static uint8_t frame_counter;
 
 static uint8_t fish_row;
 static uint8_t fish_action_timer;
+static uint8_t contract_inlet_row;
+static uint8_t contract_outlet_row;
+static bool contract_initialized;
 
 static uint8_t active_column;
 static uint8_t active_piece;
+static uint8_t next_piece;
 static uint8_t active_pixel_y;
 static uint8_t active_fall_counter;
 static uint8_t active_lock_counter;
 static bool active_visible;
-
-static uint8_t last_placed_row;
-static uint8_t last_placed_column;
-static bool undo_available;
+static bool next_piece_visible;
 
 static uint8_t route_path[BOARD_CELLS];
 static uint8_t route_length;
@@ -96,6 +159,14 @@ static uint8_t route_target_index;
 static uint8_t route_segment_frame;
 static uint8_t route_segment_frames;
 static bool route_has_terminal;
+static bool route_connected;
+static bool route_has_impact;
+static uint8_t route_impact_cell;
+static uint8_t route_endpoint_matches;
+static bool route_should_pop;
+static uint8_t route_pop_timer;
+static uint8_t route_flash_timer;
+static bool route_flash_hidden;
 static int16_t route_terminal_x;
 static int16_t route_terminal_y;
 static int16_t bubble_start_x;
@@ -106,13 +177,34 @@ static int16_t bubble_pixel_x;
 static int16_t bubble_pixel_y;
 static uint8_t bubble_age;
 static bool bubble_visible;
-static bool bomb_ready;
-static bool bomb_in_flight;
 
-static uint16_t score;
+static int32_t score;
+static uint16_t pieces_landed;
+static uint8_t contracts_completed;
+static uint8_t flush_streak;
+static FeedbackKind feedback_kind;
+static uint8_t feedback_timer;
+static uint16_t feedback_score;
+static bool feedback_reset_flush;
 static uint8_t board_tilemap[BOARD_TILE_WIDTH * BOARD_TILE_HEIGHT];
 static uint8_t board_attributes[BOARD_TILE_WIDTH * BOARD_TILE_HEIGHT];
 static uint8_t color_attributes[SCREEN_TILE_COUNT];
+static uint8_t decoration_tilemap[4];
+static uint8_t junk_tile_buffer[junk_bg_TILE_COUNT * 16u];
+static HighScoreTable high_scores;
+static uint8_t high_score_save_data[HIGH_SCORE_SAVE_SIZE];
+static uint8_t last_high_score_rank;
+static GameMode game_mode;
+static uint8_t contract_streak;
+static uint8_t best_contract_streak;
+static uint8_t longest_route;
+static bool story_overtime;
+static bool story_shift_completed;
+
+static const uint8_t title_seaweed_background[4] = {
+    0u, 0u,
+    0u, 0u
+};
 
 /* Palettes carried over from the original GB Studio mixed-color project. */
 static const palette_color_t background_palettes[] = {
@@ -123,22 +215,33 @@ static const palette_color_t background_palettes[] = {
 };
 
 static const palette_color_t sprite_palettes[] = {
-    RGBHTML(0xffe277), RGBHTML(0xd1834f), RGBHTML(0x9c6a46), RGBHTML(0x58493b),
+    RGBHTML(0x949400), RGBHTML(0xffe277), RGBHTML(0xfead00), RGBHTML(0x313a39),
     RGBHTML(0xc8f8c0), RGBHTML(0xc8f8c0), RGBHTML(0x78c838), RGBHTML(0x509878),
     RGBHTML(0xffffff), RGBHTML(0xceceff), RGBHTML(0xccccff), RGBHTML(0x5431ff),
     RGBHTML(0xfff8b8), RGBHTML(0xffd800), RGBHTML(0xf88000), RGBHTML(0xa82820)
 };
 
+static const palette_color_t title_seaweed_palette[] = {
+    RGBHTML(0x000000), RGBHTML(0xc8f8c0), RGBHTML(0x5aff00), RGBHTML(0x23a17e)
+};
+
+static const palette_color_t score_screen_palette[] = {
+    RGBHTML(0xb8d0d0),
+    RGBHTML(0xd880d8),
+    RGBHTML(0x8000a0),
+    RGBHTML(0x5431ff)
+};
+
 static const uint8_t piece_sprite_frame[PIECE_COUNT] = {
-    0u, 5u, 3u, 4u, 8u, 9u
+    0u, 5u, 3u, 4u, 8u, 9u, 0u
 };
 
 static const uint8_t piece_map_x[PIECE_COUNT] = {
-    0u, 0u, 6u, 8u, 6u, 8u
+    0u, 0u, 6u, 8u, 6u, 8u, 0u
 };
 
 static const uint8_t piece_map_y[PIECE_COUNT] = {
-    0u, 2u, 0u, 0u, 2u, 2u
+    0u, 2u, 0u, 0u, 2u, 2u, 0u
 };
 
 static uint8_t pressed_buttons(void) {
@@ -151,7 +254,49 @@ static void load_color_palettes(void) {
     }
 
     set_bkg_palette(BKG_PALETTE_PLAYFIELD, 4u, background_palettes);
+    set_bkg_palette(BKG_PALETTE_JUNK, 1u, &background_palettes[4]);
     set_sprite_palette(SPRITE_PALETTE_FISH, 4u, sprite_palettes);
+    set_sprite_palette(
+        SPRITE_PALETTE_JUNK,
+        1u,
+        &sprite_palettes[4]
+    );
+    set_sprite_palette(
+        SPRITE_PALETTE_TITLE_SEAWEED,
+        1u,
+        title_seaweed_palette
+    );
+}
+
+static void load_high_scores(void) {
+    volatile uint8_t *sram;
+    uint8_t index;
+
+    sram = (volatile uint8_t *)SRAM_START_ADDRESS;
+    ENABLE_RAM;
+    SWITCH_RAM(0u);
+    for (index = 0u; index < HIGH_SCORE_SAVE_SIZE; ++index) {
+        high_score_save_data[index] = sram[index];
+    }
+    DISABLE_RAM;
+
+    if (!high_scores_decode(&high_scores, high_score_save_data)) {
+        high_scores_reset(&high_scores);
+    }
+}
+
+static void save_high_scores(void) {
+    volatile uint8_t *sram;
+    uint8_t index;
+
+    high_scores_encode(&high_scores, high_score_save_data);
+    sram = (volatile uint8_t *)SRAM_START_ADDRESS;
+    ENABLE_RAM;
+    SWITCH_RAM(0u);
+    for (index = 0u; index < HIGH_SCORE_SAVE_SIZE; ++index) {
+        sram[index] = high_score_save_data[index];
+    }
+    DISABLE_RAM;
 }
 
 static void set_palette_region(
@@ -179,6 +324,129 @@ static uint8_t slot_pixel_y(uint8_t row) {
     return (uint8_t)(BOARD_BOTTOM_PIXEL_Y - (row * 16u));
 }
 
+static void draw_pipe_background_piece(
+    uint8_t tile_x,
+    uint8_t tile_y,
+    uint8_t piece
+) {
+    uint8_t sub_y;
+    uint8_t source_x;
+    uint8_t source_y;
+
+    source_x = piece_map_x[piece];
+    source_y = piece_map_y[piece];
+    for (sub_y = 0u; sub_y < 2u; ++sub_y) {
+        uint8_t sub_x;
+
+        for (sub_x = 0u; sub_x < 2u; ++sub_x) {
+            decoration_tilemap[(sub_y * 2u) + sub_x] = (uint8_t)(
+                pipes_bg_map[
+                    ((source_y + sub_y) * 10u) + source_x + sub_x
+                ] + PIPE_BACKGROUND_TILE_BASE
+            );
+        }
+    }
+
+    set_bkg_tiles(tile_x, tile_y, 2u, 2u, decoration_tilemap);
+    set_palette_region(tile_x, tile_y, 2u, 2u, BKG_PALETTE_PIPE);
+}
+
+static void draw_junk_background_piece(uint8_t tile_x, uint8_t tile_y) {
+    uint8_t index;
+
+    for (index = 0u; index < 4u; ++index) {
+        decoration_tilemap[index] = (uint8_t)(
+            junk_bg_map[index] + JUNK_BACKGROUND_TILE_BASE
+        );
+    }
+    set_bkg_tiles(tile_x, tile_y, 2u, 2u, decoration_tilemap);
+    set_palette_region(tile_x, tile_y, 2u, 2u, BKG_PALETTE_JUNK);
+}
+
+static void restore_playfield_region(uint8_t tile_x, uint8_t tile_y) {
+    uint8_t sub_y;
+
+    for (sub_y = 0u; sub_y < 2u; ++sub_y) {
+        uint8_t sub_x;
+
+        for (sub_x = 0u; sub_x < 2u; ++sub_x) {
+            uint8_t source_x;
+
+            source_x = (uint8_t)(tile_x + sub_x);
+            if (source_x >= SCREEN_TILE_WIDTH) {
+                source_x = SCREEN_TILE_WIDTH - 1u;
+            }
+            decoration_tilemap[(sub_y * 2u) + sub_x] = (uint8_t)(
+                playfield_map[
+                    ((tile_y + sub_y) * SCREEN_TILE_WIDTH) + source_x
+                ] + PLAYFIELD_TILE_BASE
+            );
+        }
+    }
+
+    set_bkg_tiles(tile_x, tile_y, 2u, 2u, decoration_tilemap);
+    set_palette_region(tile_x, tile_y, 2u, 2u, BKG_PALETTE_PLAYFIELD);
+}
+
+static void draw_contract(void) {
+    uint8_t row;
+
+    for (row = 0u; row < BOARD_HEIGHT; ++row) {
+        uint8_t tile_y;
+
+        tile_y = (uint8_t)(slot_pixel_y(row) >> 3);
+        restore_playfield_region(INLET_TILE_X, tile_y);
+        restore_playfield_region(OUTLET_TILE_X, tile_y);
+        restore_playfield_region(
+            OUTLET_SECOND_TILE_X,
+            tile_y
+        );
+    }
+    draw_pipe_background_piece(
+        INLET_TILE_X,
+        (uint8_t)(slot_pixel_y(contract_inlet_row) >> 3),
+        PIECE_HORIZONTAL
+    );
+    draw_pipe_background_piece(
+        OUTLET_TILE_X,
+        (uint8_t)(slot_pixel_y(contract_outlet_row) >> 3),
+        PIECE_HORIZONTAL
+    );
+    draw_pipe_background_piece(
+        OUTLET_SECOND_TILE_X,
+        (uint8_t)(slot_pixel_y(contract_outlet_row) >> 3),
+        PIECE_HORIZONTAL
+    );
+}
+
+static void draw_next_piece(void) {
+    gotoxy(NEXT_LABEL_TILE_X, NEXT_LABEL_TILE_Y);
+    printf("NEXT");
+    set_palette_region(
+        NEXT_LABEL_TILE_X,
+        NEXT_LABEL_TILE_Y,
+        NEXT_LABEL_TILE_WIDTH,
+        1u,
+        BKG_PALETTE_UI
+    );
+    if (!next_piece_visible) {
+        restore_playfield_region(NEXT_PIECE_TILE_X, NEXT_PIECE_TILE_Y);
+    } else if (next_piece == PIECE_JUNK) {
+        draw_junk_background_piece(NEXT_PIECE_TILE_X, NEXT_PIECE_TILE_Y);
+    } else {
+        draw_pipe_background_piece(
+            NEXT_PIECE_TILE_X,
+            NEXT_PIECE_TILE_Y,
+            next_piece
+        );
+    }
+}
+
+static void toggle_next_piece(void) {
+    next_piece_visible = !next_piece_visible;
+    draw_next_piece();
+}
+
 static int16_t route_cell_center_x(uint8_t cell_index) {
     uint8_t column;
 
@@ -193,22 +461,139 @@ static int16_t route_cell_center_y(uint8_t cell_index) {
     return (int16_t)(slot_pixel_y(row) + 8u);
 }
 
+static bool bubble_is_inside_route_pipe(void) {
+    uint8_t column;
+    uint8_t row;
+
+    if ((game_state != GAME_ROUTE_ANIMATION) ||
+        (bubble_pixel_y < (int16_t)BOARD_TOP_PIXEL_Y) ||
+        (bubble_pixel_y >= (int16_t)BOARD_END_PIXEL_Y)) {
+        return false;
+    }
+
+    if ((bubble_pixel_x >= (int16_t)INLET_LEFT_PIXEL_X) &&
+        (bubble_pixel_x < (int16_t)BOARD_LEFT_PIXEL_X) &&
+        (fish_row == contract_inlet_row) &&
+        (bubble_pixel_y >= (int16_t)slot_pixel_y(contract_inlet_row)) &&
+        (bubble_pixel_y <
+         (int16_t)(slot_pixel_y(contract_inlet_row) + 16u))) {
+        return true;
+    }
+
+    if ((bubble_pixel_x >= (int16_t)BOARD_RIGHT_PIXEL_X) &&
+        (bubble_pixel_x < (int16_t)OFFSCREEN_RIGHT_PIXEL_X) &&
+        route_connected &&
+        (bubble_pixel_y >= (int16_t)slot_pixel_y(contract_outlet_row)) &&
+        (bubble_pixel_y <
+         (int16_t)(slot_pixel_y(contract_outlet_row) + 16u))) {
+        return true;
+    }
+
+    if ((bubble_pixel_x < (int16_t)BOARD_LEFT_PIXEL_X) ||
+        (bubble_pixel_x >= (int16_t)BOARD_RIGHT_PIXEL_X)) {
+        return false;
+    }
+
+    column = (uint8_t)(
+        (bubble_pixel_x - (int16_t)BOARD_LEFT_PIXEL_X) >> 4
+    );
+    row = (uint8_t)(
+        ((int16_t)(BOARD_BOTTOM_PIXEL_Y + 15u) - bubble_pixel_y) >> 4
+    );
+    return board.cells[row][column] < PIECE_JUNK;
+}
+
 static uint8_t landing_pixel_y(uint8_t column) {
     return slot_pixel_y(board_column_height(&board, column));
 }
 
+static void print_score_value(void) {
+    if (score < 0L) {
+        printf("-%u", (uint16_t)(-score));
+    } else {
+        printf("%u", (uint16_t)score);
+    }
+}
+
 static void draw_score(void) {
+    uint8_t level;
+
+    level = (uint8_t)(rules_level(pieces_landed) + 1u);
     gotoxy(1u, 1u);
     printf("SCORE");
     gotoxy(1u, 2u);
     printf("      ");
     gotoxy(1u, 2u);
-    printf("%u", score);
-    gotoxy(1u, 3u);
-    printf(undo_available ? "UNDO" : "    ");
-    gotoxy(1u, 4u);
-    printf(bomb_ready ? "BOMB" : "    ");
+    print_score_value();
+    gotoxy(0u, 3u);
+    printf("        ");
+    gotoxy((feedback_kind == FEEDBACK_CONTRACT) ? 0u : 1u, 3u);
+    if (feedback_timer != 0u) {
+        if (feedback_kind == FEEDBACK_FLUSH) {
+            printf("F%u -%u", flush_streak, feedback_score);
+        } else if (feedback_kind == FEEDBACK_CONTRACT) {
+            printf("S%u+%u", contract_streak, feedback_score);
+        } else if (feedback_reset_flush &&
+                   (((feedback_timer >> 4) & 1u) == 0u)) {
+            printf("CLEAN");
+        } else {
+            printf("+%u", feedback_score);
+        }
+    } else if (flush_streak != 0u) {
+        printf("FLUSH %u", flush_streak);
+    }
+    gotoxy(0u, 4u);
+    printf("        ");
+    if (game_mode == MODE_STORY) {
+        gotoxy(0u, 4u);
+        if (story_overtime) {
+            printf("OT S%u", (uint16_t)contract_streak);
+        } else {
+            printf(
+                "J%u-5 S%u",
+                (uint16_t)(contracts_completed + 1u),
+                (uint16_t)contract_streak
+            );
+        }
+    } else {
+        gotoxy(1u, 4u);
+        printf(
+            "L%u C%u",
+            (uint16_t)level,
+            (uint16_t)contracts_completed
+        );
+    }
     set_palette_region(0u, 0u, 8u, 5u, BKG_PALETTE_UI);
+}
+
+static bool game_state_can_pause(GameState state) {
+    return (state == GAME_PLAYING) ||
+        (state == GAME_ROUTE_ANIMATION) ||
+        (state == GAME_ROUTE_POP) ||
+        (state == GAME_ROUTE_FLASH);
+}
+
+static void pause_game(void) {
+    paused_game_state = game_state;
+    game_state = GAME_PAUSED;
+    gotoxy(1u, 4u);
+    printf("PAUSED ");
+    set_palette_region(0u, 4u, 8u, 1u, BKG_PALETTE_UI);
+}
+
+static void resume_game(void) {
+    game_state = paused_game_state;
+    draw_score();
+}
+
+static bool route_cell_is_hidden(uint8_t cell_index) {
+    (void)cell_index;
+
+    if ((game_state != GAME_ROUTE_FLASH) || !route_flash_hidden) {
+        return false;
+    }
+
+    return route_connected;
 }
 
 static void build_board_tilemap(uint8_t *tilemap) {
@@ -219,9 +604,14 @@ static void build_board_tilemap(uint8_t *tilemap) {
 
         for (tile_x = 0u; tile_x < BOARD_TILE_WIDTH; ++tile_x) {
             uint16_t source_index;
+            uint8_t source_x;
 
+            source_x = (uint8_t)(
+                PLAYFIELD_BOARD_SOURCE_TILE_X +
+                (tile_x % PLAYFIELD_BOARD_SOURCE_TILE_WIDTH)
+            );
             source_index = (uint16_t)((BOARD_TILE_Y + tile_y) * 20u);
-            source_index += (uint16_t)(BOARD_TILE_X + tile_x);
+            source_index += source_x;
             tilemap[(tile_y * BOARD_TILE_WIDTH) + tile_x] =
                 (uint8_t)(playfield_map[source_index] + PLAYFIELD_TILE_BASE);
             board_attributes[(tile_y * BOARD_TILE_WIDTH) + tile_x] =
@@ -242,16 +632,18 @@ static void build_board_tilemap(uint8_t *tilemap) {
                 uint8_t destination_x;
                 uint8_t destination_y;
                 uint8_t sub_y;
+                uint8_t cell_index;
 
                 piece = board.cells[row][column];
-                if (piece >= PIECE_COUNT) {
+                cell_index = (uint8_t)((row * BOARD_WIDTH) + column);
+                if ((piece >= PIECE_COUNT) || route_cell_is_hidden(cell_index)) {
                     continue;
                 }
 
-                source_x = piece_map_x[piece];
-                source_y = piece_map_y[piece];
                 destination_x = (uint8_t)(column * 2u);
                 destination_y = (uint8_t)((BOARD_HEIGHT - 1u - row) * 2u);
+                source_x = piece_map_x[piece];
+                source_y = piece_map_y[piece];
 
                 for (sub_y = 0u; sub_y < 2u; ++sub_y) {
                     uint8_t sub_x;
@@ -260,16 +652,27 @@ static void build_board_tilemap(uint8_t *tilemap) {
                         uint8_t source_tile;
                         uint8_t destination_index;
 
-                        source_tile = pipes_bg_map[
-                            ((source_y + sub_y) * 10u) + source_x + sub_x
-                        ];
                         destination_index = (uint8_t)(
                             ((destination_y + sub_y) * BOARD_TILE_WIDTH) +
                             destination_x + sub_x
                         );
-                        tilemap[destination_index] =
-                            (uint8_t)(source_tile + PIPE_BACKGROUND_TILE_BASE);
-                        board_attributes[destination_index] = BKG_PALETTE_PIPE;
+                        if (piece == PIECE_JUNK) {
+                            source_tile = junk_bg_map[(sub_y * 2u) + sub_x];
+                            tilemap[destination_index] = (uint8_t)(
+                                source_tile + JUNK_BACKGROUND_TILE_BASE
+                            );
+                            board_attributes[destination_index] =
+                                BKG_PALETTE_JUNK;
+                        } else {
+                            source_tile = pipes_bg_map[
+                                ((source_y + sub_y) * 10u) + source_x + sub_x
+                            ];
+                            tilemap[destination_index] = (uint8_t)(
+                                source_tile + PIPE_BACKGROUND_TILE_BASE
+                            );
+                            board_attributes[destination_index] =
+                                BKG_PALETTE_PIPE;
+                        }
                     }
                 }
             }
@@ -297,20 +700,93 @@ static void draw_board(void) {
     }
 }
 
+static void remap_opaque_junk_tiles(
+    const uint8_t *source_tiles,
+    uint8_t tile_count
+) {
+    uint8_t byte_count;
+    uint8_t index;
+
+    byte_count = (uint8_t)(tile_count * 16u);
+    for (index = 0u; index < byte_count; index += 2u) {
+        uint8_t low_plane;
+        uint8_t high_plane;
+
+        low_plane = source_tiles[index];
+        high_plane = source_tiles[index + 1u];
+
+        /* The source uses three opaque colors numbered 0, 1, and 2. Game
+           Boy sprites always hide color 0, so shift them to 1, 2, and 3. */
+        junk_tile_buffer[index] = (uint8_t)~low_plane;
+        junk_tile_buffer[index + 1u] = (uint8_t)(low_plane | high_plane);
+    }
+}
+
 static void load_sprite_assets(void) {
     SPRITES_8x16;
     set_sprite_data(FISH_SPRITE_TILE_BASE, fish_TILE_COUNT, fish_tiles);
     set_sprite_data(PIPE_SPRITE_TILE_BASE, pipes_sprite_TILE_COUNT, pipes_sprite_tiles);
+    remap_opaque_junk_tiles(junk_sprite_tiles, junk_sprite_TILE_COUNT);
+    set_sprite_data(
+        JUNK_SPRITE_TILE_BASE,
+        junk_sprite_TILE_COUNT,
+        junk_tile_buffer
+    );
     set_sprite_data(BUBBLE_SPRITE_TILE_BASE, bubble_TILE_COUNT, bubble_tiles);
+    set_sprite_data(
+        TITLE_SEAWEED_SPRITE_TILE_BASE,
+        title_seaweed_TILE_COUNT,
+        title_seaweed_tiles
+    );
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
+}
+
+static void draw_title_sprites(void) {
+    uint8_t frame;
+
+    frame = (uint8_t)((frame_counter >> TITLE_SEAWEED_FRAME_SHIFT) & 1u);
+    move_metasprite_ex(
+        title_seaweed_metasprites[frame],
+        TITLE_SEAWEED_SPRITE_TILE_BASE,
+        SPRITE_PALETTE_TITLE_SEAWEED,
+        TITLE_SEAWEED_LEFT_OAM_BASE,
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + 8u),
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + TITLE_SEAWEED_CENTER_Y)
+    );
+    move_metasprite_ex(
+        title_seaweed_metasprites[frame],
+        TITLE_SEAWEED_SPRITE_TILE_BASE,
+        SPRITE_PALETTE_TITLE_SEAWEED,
+        TITLE_SEAWEED_RIGHT_OAM_BASE,
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + 152u),
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + TITLE_SEAWEED_CENTER_Y)
+    );
+    hide_sprites_range(TITLE_SEAWEED_OAM_USED, MAX_HARDWARE_SPRITES);
 }
 
 static void show_title_screen(void) {
     DISPLAY_OFF;
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
+    load_color_palettes();
 
     set_bkg_data(TITLE_TILE_BASE, title_TILE_COUNT, title_tiles);
     set_bkg_based_tiles(0u, 0u, 20u, 18u, title_map, TITLE_TILE_BASE);
+    set_bkg_based_tiles(
+        0u,
+        TITLE_SEAWEED_TILE_Y,
+        2u,
+        2u,
+        title_seaweed_background,
+        TITLE_TILE_BASE
+    );
+    set_bkg_based_tiles(
+        18u,
+        TITLE_SEAWEED_TILE_Y,
+        2u,
+        2u,
+        title_seaweed_background,
+        TITLE_TILE_BASE
+    );
     set_palette_region(
         0u,
         0u,
@@ -319,49 +795,100 @@ static void show_title_screen(void) {
         BKG_PALETTE_TITLE
     );
 
+    fill_bkg_rect(0u, 0u, 8u, 1u, 0u);
+    gotoxy(0u, 0u);
+    if (high_scores.entries[0].score == 0u) {
+        printf("HI 0");
+    } else {
+        printf("HI %u", high_scores.entries[0].score);
+    }
+    set_palette_region(0u, 0u, 8u, 1u, BKG_PALETTE_UI);
+
+    gotoxy(2u, 11u);
+    printf("A ARCADE  B STORY");
     gotoxy(3u, 13u);
     printf("BY WES AND TIM");
-    gotoxy(2u, 14u);
-    printf("PRESS ANY BUTTON");
-    set_palette_region(2u, 13u, 16u, 2u, BKG_PALETTE_UI);
+    gotoxy(3u, 14u);
+    printf("SELECT SCORES");
+    set_palette_region(2u, 11u, 17u, 4u, BKG_PALETTE_UI);
 
     game_state = GAME_TITLE;
     SHOW_BKG;
+    draw_title_sprites();
+    SHOW_SPRITES;
     DISPLAY_ON;
 }
 
 static uint8_t random_piece(void) {
-    return RAND_RANGE_8BIT(rand(), PIECE_COUNT);
+    uint8_t random_value;
+    uint8_t roll;
+
+    /* Three junk outcomes in 17 eligible rolls become exactly 15 percent
+       over time once consecutive junk pieces are rejected. */
+    do {
+        random_value = (uint8_t)rand();
+    } while (random_value == 255u);
+    roll = (uint8_t)(random_value % JUNK_ELIGIBLE_ROLL_SIDES);
+    if (roll < JUNK_ELIGIBLE_ROLL_WINS) {
+        return PIECE_JUNK;
+    }
+
+    /* Select normal pipes separately so all six shapes stay equally likely. */
+    do {
+        random_value = (uint8_t)rand();
+    } while (random_value >= 252u);
+    return (uint8_t)(random_value % PIECE_JUNK);
+}
+
+static void start_new_contract(void) {
+    do {
+        uint8_t new_inlet_row;
+        uint8_t new_outlet_row;
+
+        new_inlet_row = RAND_RANGE_8BIT(rand(), CONTRACT_ROW_COUNT);
+        do {
+            new_outlet_row = RAND_RANGE_8BIT(rand(), CONTRACT_ROW_COUNT);
+        } while (new_outlet_row == new_inlet_row);
+
+        if (!contract_initialized ||
+            (new_inlet_row != contract_inlet_row) ||
+            (new_outlet_row != contract_outlet_row)) {
+            contract_inlet_row = new_inlet_row;
+            contract_outlet_row = new_outlet_row;
+            break;
+        }
+    } while (1);
+
+    contract_initialized = true;
+    fish_row = contract_inlet_row;
+    fish_action_timer = 8u;
+    draw_contract();
 }
 
 static void spawn_active_piece(void) {
     active_column = 1u;
-    active_piece = random_piece();
+    active_piece = next_piece;
+    /* A 3-in-17 eligible roll plus no repeats averages exactly 15 percent. */
+    do {
+        next_piece = random_piece();
+    } while ((active_piece == PIECE_JUNK) &&
+             (next_piece == PIECE_JUNK));
     active_pixel_y = ACTIVE_START_PIXEL_Y;
     active_fall_counter = 0u;
     active_lock_counter = 0u;
     active_visible = true;
+    draw_next_piece();
 }
 
-static void start_game(void) {
-    uint16_t seed;
-
-    seed = (uint16_t)(((uint16_t)DIV_REG << 8) | frame_counter);
-    initarand(seed);
-
-    DISPLAY_OFF;
-    board_reset(&board);
-    score = 0u;
-    fish_row = 2u;
-    fish_action_timer = 0u;
-    bubble_visible = false;
-    bomb_ready = false;
-    bomb_in_flight = false;
-    undo_available = false;
-    route_length = 0u;
-
+static void prepare_playfield_screen(void) {
     set_bkg_data(PLAYFIELD_TILE_BASE, playfield_TILE_COUNT, playfield_tiles);
     set_bkg_data(PIPE_BACKGROUND_TILE_BASE, pipes_bg_TILE_COUNT, pipes_bg_tiles);
+    remap_opaque_junk_tiles(junk_bg_tiles, junk_bg_TILE_COUNT);
+    set_bkg_data(
+        (uint8_t)JUNK_BACKGROUND_TILE_BASE,
+        junk_bg_TILE_COUNT,
+        junk_tile_buffer
+    );
     set_bkg_based_tiles(0u, 0u, 20u, 18u, playfield_map, PLAYFIELD_TILE_BASE);
     set_palette_region(
         0u,
@@ -370,9 +897,48 @@ static void start_game(void) {
         SCREEN_TILE_HEIGHT,
         BKG_PALETTE_PLAYFIELD
     );
+    hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
+}
+
+static void start_game(GameMode selected_mode) {
+    uint16_t seed;
+
+    seed = (uint16_t)(((uint16_t)DIV_REG << 8) | frame_counter);
+    initarand(seed);
+
+    DISPLAY_OFF;
+    game_mode = selected_mode;
+    board_reset(&board);
+    score = 0u;
+    pieces_landed = 0u;
+    contracts_completed = 0u;
+    fish_action_timer = 0u;
+    contract_initialized = false;
+    bubble_visible = false;
+    next_piece_visible = true;
+    route_length = 0u;
+    route_connected = false;
+    route_has_impact = false;
+    route_endpoint_matches = 0u;
+    route_should_pop = false;
+    route_flash_hidden = false;
+    flush_streak = 0u;
+    feedback_kind = FEEDBACK_NONE;
+    feedback_timer = 0u;
+    feedback_score = 0u;
+    feedback_reset_flush = false;
+    contract_streak = 0u;
+    best_contract_streak = 0u;
+    longest_route = 0u;
+    story_overtime = false;
+    story_shift_completed = false;
+
+    prepare_playfield_screen();
     draw_board();
     draw_score();
+    start_new_contract();
 
+    next_piece = random_piece();
     spawn_active_piece();
     game_state = GAME_PLAYING;
     SHOW_BKG;
@@ -380,20 +946,221 @@ static void start_game(void) {
     DISPLAY_ON;
 }
 
+static void start_story_overtime(void) {
+    DISPLAY_OFF;
+    story_overtime = true;
+    board_reset(&board);
+    bubble_visible = false;
+    active_visible = false;
+    route_length = 0u;
+    route_connected = false;
+    route_has_impact = false;
+    route_should_pop = false;
+    route_flash_hidden = false;
+    feedback_kind = FEEDBACK_NONE;
+    feedback_timer = 0u;
+
+    prepare_playfield_screen();
+    draw_board();
+    draw_score();
+    start_new_contract();
+    spawn_active_piece();
+    game_state = GAME_PLAYING;
+    SHOW_BKG;
+    SHOW_SPRITES;
+    DISPLAY_ON;
+}
+
+static void prepare_high_score_screen(void) {
+    DISPLAY_OFF;
+    hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
+    if (_cpu == CGB_TYPE) {
+        set_bkg_palette(
+            BKG_PALETTE_TITLE,
+            1u,
+            score_screen_palette
+        );
+    }
+    fill_bkg_rect(0u, 0u, SCREEN_TILE_WIDTH, SCREEN_TILE_HEIGHT, 0u);
+    set_palette_region(
+        0u,
+        0u,
+        SCREEN_TILE_WIDTH,
+        SCREEN_TILE_HEIGHT,
+        BKG_PALETTE_TITLE
+    );
+}
+
+static void show_story_briefing(void) {
+    prepare_high_score_screen();
+    gotoxy(5u, 1u);
+    printf("STORY MODE");
+    gotoxy(4u, 3u);
+    printf("MORNING SHIFT");
+    gotoxy(3u, 5u);
+    printf("THE REEF NEEDS");
+    gotoxy(1u, 6u);
+    printf("FIVE PIPE REPAIRS");
+    gotoxy(1u, 8u);
+    printf("MATCH BOTH MARKERS");
+    gotoxy(3u, 13u);
+    printf("START TO WORK");
+    gotoxy(5u, 15u);
+    printf("B TO TITLE");
+
+    game_state = GAME_STORY_BRIEFING;
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
+static void show_shift_complete(void) {
+    active_visible = false;
+    bubble_visible = false;
+    game_state = GAME_SHIFT_COMPLETE;
+    prepare_high_score_screen();
+
+    gotoxy(3u, 1u);
+    printf("SHIFT COMPLETE");
+    gotoxy(3u, 3u);
+    printf("THE REEF FLOWS");
+    gotoxy(4u, 5u);
+    printf("JOBS 5 OF 5");
+    gotoxy(4u, 7u);
+    printf("STREAK %u", (uint16_t)contract_streak);
+    gotoxy(4u, 8u);
+    printf("LONGEST %u", (uint16_t)longest_route);
+    gotoxy(4u, 10u);
+    printf("BONUS %u", (uint16_t)STORY_SHIFT_BONUS);
+    gotoxy(4u, 11u);
+    printf("SCORE ");
+    print_score_value();
+    gotoxy(3u, 14u);
+    printf("START OVERTIME");
+    gotoxy(5u, 16u);
+    printf("B TO TITLE");
+
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
+static void show_story_results(void) {
+    prepare_high_score_screen();
+    gotoxy(5u, 1u);
+    printf("STORY OVER");
+    gotoxy(4u, 3u);
+    printf("SCORE ");
+    print_score_value();
+    gotoxy(4u, 5u);
+    printf("JOBS %u", (uint16_t)contracts_completed);
+    gotoxy(4u, 6u);
+    printf("LONGEST %u", (uint16_t)longest_route);
+    gotoxy(4u, 7u);
+    printf("BEST STREAK %u", (uint16_t)best_contract_streak);
+    gotoxy(2u, 10u);
+    if (story_shift_completed) {
+        printf("SHIFT COMPLETED");
+    } else {
+        printf("SHIFT INCOMPLETE");
+    }
+    gotoxy(3u, 16u);
+    printf("START TO TITLE");
+
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
+static void draw_high_score_rows(uint8_t first_row, uint8_t marked_rank) {
+    uint8_t index;
+
+    for (index = 0u; index < HIGH_SCORE_COUNT; ++index) {
+        uint8_t row;
+
+        row = (uint8_t)(first_row + index);
+        gotoxy(1u, row);
+        printf((index == marked_rank) ? ">" : " ");
+        gotoxy(2u, row);
+        if (high_scores.entries[index].score == 0u) {
+            printf("%u  0", (uint16_t)(index + 1u));
+        } else {
+            printf(
+                "%u  %u",
+                (uint16_t)(index + 1u),
+                high_scores.entries[index].score
+            );
+            gotoxy(13u, row);
+            printf("C%u", (uint16_t)high_scores.entries[index].contracts);
+        }
+    }
+}
+
+static void show_saved_scores_screen(void) {
+    prepare_high_score_screen();
+    gotoxy(3u, 2u);
+    printf("ARCADE SCORES");
+    draw_high_score_rows(5u, HIGH_SCORE_NO_RANK);
+    gotoxy(3u, 16u);
+    printf("START TO TITLE");
+
+    game_state = GAME_HIGH_SCORES;
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
 static void enter_game_over(void) {
     active_visible = false;
     bubble_visible = false;
-    undo_available = false;
-    bomb_ready = false;
+    feedback_kind = FEEDBACK_NONE;
+    feedback_timer = 0u;
+    route_flash_hidden = false;
     game_state = GAME_OVER;
 
-    draw_score();
-    gotoxy(5u, 7u);
+    if (game_mode == MODE_STORY) {
+        show_story_results();
+        return;
+    }
+
+    if (score > 0L) {
+        last_high_score_rank = high_scores_insert(
+            &high_scores,
+            (uint16_t)score,
+            contracts_completed
+        );
+    } else {
+        last_high_score_rank = HIGH_SCORE_NO_RANK;
+    }
+    if (last_high_score_rank != HIGH_SCORE_NO_RANK) {
+        save_high_scores();
+    }
+
+    prepare_high_score_screen();
+
+    gotoxy(5u, 1u);
     printf("GAME OVER");
-    gotoxy(3u, 9u);
-    printf("PRESS START");
-    set_palette_region(3u, 7u, 11u, 1u, BKG_PALETTE_UI);
-    set_palette_region(3u, 9u, 11u, 1u, BKG_PALETTE_UI);
+    gotoxy(4u, 3u);
+    printf("SCORE ");
+    print_score_value();
+    gotoxy(2u, 4u);
+    printf("CONTRACTS %u", (uint16_t)contracts_completed);
+    gotoxy(5u, 6u);
+    printf("TOP SCORES");
+    draw_high_score_rows(8u, last_high_score_rank);
+
+    if (last_high_score_rank == 0u) {
+        gotoxy(3u, 14u);
+        printf("NEW TOP SCORE");
+    } else if (last_high_score_rank != HIGH_SCORE_NO_RANK) {
+        gotoxy(5u, 14u);
+        printf("NEW TOP 5");
+    }
+    gotoxy(3u, 16u);
+    printf("START TO TITLE");
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
 }
 
 static bool can_move_active_to(uint8_t column) {
@@ -405,36 +1172,62 @@ static bool can_move_active_to(uint8_t column) {
 }
 
 static void land_active_piece(void) {
-    uint8_t placed_row;
-
-    placed_row = board_column_height(&board, active_column);
     if (!board_place(&board, active_column, active_piece)) {
         enter_game_over();
         return;
     }
 
-    last_placed_row = placed_row;
-    last_placed_column = active_column;
-    undo_available = true;
+    if (pieces_landed != 0xffffu) {
+        ++pieces_landed;
+    }
+
     draw_board();
     draw_score();
     spawn_active_piece();
 }
 
-static void undo_last_piece(void) {
-    if (!undo_available) {
+static void start_score_feedback(uint16_t points, bool reset_flush) {
+    feedback_kind = FEEDBACK_SCORE;
+    feedback_score = points;
+    feedback_reset_flush = reset_flush;
+    feedback_timer = SCORE_FEEDBACK_FRAMES;
+    draw_score();
+}
+
+static void start_contract_feedback(uint16_t streak_bonus) {
+    feedback_kind = FEEDBACK_CONTRACT;
+    feedback_score = streak_bonus;
+    feedback_reset_flush = false;
+    feedback_timer = SCORE_FEEDBACK_FRAMES;
+    draw_score();
+}
+
+static void start_flush_feedback(uint16_t penalty) {
+    feedback_kind = FEEDBACK_FLUSH;
+    feedback_score = penalty;
+    feedback_reset_flush = false;
+    feedback_timer = SCORE_FEEDBACK_FRAMES;
+    draw_score();
+}
+
+static void update_feedback(void) {
+    uint8_t old_phase;
+
+    if (feedback_timer == 0u) {
         return;
     }
 
-    if (board.cells[last_placed_row][last_placed_column] != PIECE_EMPTY) {
-        board.cells[last_placed_row][last_placed_column] = PIECE_EMPTY;
-        board_compact(&board);
-        draw_board();
+    old_phase = (uint8_t)(feedback_timer >> 4);
+    --feedback_timer;
+    if (feedback_timer == 0u) {
+        feedback_kind = FEEDBACK_NONE;
+        feedback_reset_flush = false;
+        draw_score();
+    } else if ((feedback_kind == FEEDBACK_SCORE) &&
+               feedback_reset_flush &&
+               (old_phase != (uint8_t)(feedback_timer >> 4))) {
+        draw_score();
     }
-
-    undo_available = false;
-    active_lock_counter = 0u;
-    draw_score();
 }
 
 static void update_active_controls(uint8_t pressed) {
@@ -456,13 +1249,22 @@ static void update_active_controls(uint8_t pressed) {
 
 static void update_active_fall(void) {
     uint8_t destination_y;
+    uint8_t fall_speed;
 
     destination_y = landing_pixel_y(active_column);
     if (active_pixel_y < destination_y) {
         active_lock_counter = 0u;
-        ++active_fall_counter;
-        if (active_fall_counter >= ACTIVE_FALL_FRAMES) {
-            active_fall_counter = 0u;
+        fall_speed = rules_fall_speed_with_bonus(
+            pieces_landed,
+            ((game_mode == MODE_STORY) && story_overtime) ? 1u : 0u
+        );
+        active_fall_counter = (uint8_t)(
+            active_fall_counter + fall_speed
+        );
+        if (active_fall_counter >= FALL_SUBPIXELS_PER_PIXEL) {
+            active_fall_counter = (uint8_t)(
+                active_fall_counter - FALL_SUBPIXELS_PER_PIXEL
+            );
             ++active_pixel_y;
         }
     } else {
@@ -500,51 +1302,143 @@ static void set_route_target(uint8_t target_index) {
     }
 }
 
+static bool route_path_contains(uint8_t cell_index) {
+    uint8_t index;
+
+    for (index = 0u; index < route_length; ++index) {
+        if (route_path[index] == cell_index) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool find_route_impact(
+    uint8_t end_direction,
+    uint8_t *impact_cell
+) {
+    int8_t column;
+    int8_t row;
+    uint8_t cell_index;
+
+    if ((route_length == 0u) || (impact_cell == NULL)) {
+        return false;
+    }
+
+    cell_index = route_path[route_length - 1u];
+    column = (int8_t)(cell_index % BOARD_WIDTH);
+    row = (int8_t)(cell_index / BOARD_WIDTH);
+    if (end_direction == PIPE_LEFT) {
+        --column;
+    } else if (end_direction == PIPE_RIGHT) {
+        ++column;
+    } else if (end_direction == PIPE_UP) {
+        ++row;
+    } else if (end_direction == PIPE_DOWN) {
+        --row;
+    }
+
+    if ((column < 0) || (column >= (int8_t)BOARD_WIDTH) ||
+        (row < 0) || (row >= (int8_t)BOARD_HEIGHT)) {
+        return false;
+    }
+
+    cell_index = (uint8_t)(((uint8_t)row * BOARD_WIDTH) + (uint8_t)column);
+    if ((board.cells[(uint8_t)row][(uint8_t)column] == PIECE_EMPTY) ||
+        route_path_contains(cell_index)) {
+        return false;
+    }
+
+    *impact_cell = cell_index;
+    return true;
+}
+
+static void set_impact_terminal(
+    uint8_t impact_cell,
+    uint8_t travel_direction
+) {
+    route_terminal_x = route_cell_center_x(impact_cell);
+    route_terminal_y = route_cell_center_y(impact_cell);
+    if (travel_direction == PIPE_LEFT) {
+        route_terminal_x += 8;
+    } else if (travel_direction == PIPE_RIGHT) {
+        route_terminal_x -= 8;
+    } else if (travel_direction == PIPE_UP) {
+        route_terminal_y += 8;
+    } else if (travel_direction == PIPE_DOWN) {
+        route_terminal_y -= 8;
+    }
+}
+
 static void begin_route_animation(void) {
-    uint8_t bomb_target;
+    uint8_t occupied_target;
     uint8_t route_end_direction;
     bool route_exited_right;
 
-    undo_available = false;
-    bomb_in_flight = false;
     route_has_terminal = false;
+    route_connected = false;
+    route_has_impact = false;
+    route_endpoint_matches = 0u;
+    route_should_pop = false;
     route_end_direction = 0u;
     route_exited_right = false;
 
-    if (bomb_ready &&
-        board_first_occupied_in_row(&board, fish_row, &bomb_target)) {
-        bomb_ready = false;
-        bomb_in_flight = true;
-        route_path[0] = bomb_target;
-        route_length = 1u;
-    } else {
-        route_length = board_trace_route(
-            &board,
-            fish_row,
-            route_path,
-            BOARD_CELLS,
-            &route_end_direction,
-            &route_exited_right
-        );
+    route_length = board_trace_route(
+        &board,
+        fish_row,
+        route_path,
+        BOARD_CELLS,
+        &route_end_direction,
+        &route_exited_right
+    );
+    route_connected = route_exited_right && (route_length != 0u);
+    if (route_connected) {
+        if (fish_row == contract_inlet_row) {
+            ++route_endpoint_matches;
+        }
+        if ((route_path[route_length - 1u] / BOARD_WIDTH) ==
+            contract_outlet_row) {
+            ++route_endpoint_matches;
+        }
+    }
 
-        route_has_terminal = true;
-        if (route_length == 0u) {
-            if (board_first_occupied_in_row(&board, fish_row, &bomb_target)) {
-                route_terminal_x = (int16_t)((BOARD_TILE_X * 8u) - 4u);
-            } else {
-                route_terminal_x = (int16_t)OFFSCREEN_RIGHT_PIXEL_X;
-            }
+    route_has_terminal = true;
+    if (route_length == 0u) {
+        if (board_first_occupied_in_row(
+                &board,
+                fish_row,
+                &occupied_target
+            )) {
+            route_has_impact = true;
+            route_impact_cell = occupied_target;
+            set_impact_terminal(route_impact_cell, PIPE_RIGHT);
+            route_should_pop = true;
+        } else {
+            route_terminal_x = (int16_t)OFFSCREEN_RIGHT_PIXEL_X;
             route_terminal_y = route_cell_center_y(
                 (uint8_t)(fish_row * BOARD_WIDTH)
             );
-        } else if (route_exited_right) {
-            route_terminal_x = (int16_t)OFFSCREEN_RIGHT_PIXEL_X;
+        }
+    } else if (route_exited_right) {
+        route_terminal_x = (int16_t)OFFSCREEN_RIGHT_PIXEL_X;
+        route_terminal_y = route_cell_center_y(
+            route_path[route_length - 1u]
+        );
+    } else {
+        route_should_pop = true;
+        route_has_impact = find_route_impact(
+            route_end_direction,
+            &route_impact_cell
+        );
+        if (route_has_impact) {
+            set_impact_terminal(route_impact_cell, route_end_direction);
+        } else {
+            route_terminal_x = route_cell_center_x(
+                route_path[route_length - 1u]
+            );
             route_terminal_y = route_cell_center_y(
                 route_path[route_length - 1u]
             );
-        } else {
-            route_terminal_x = route_cell_center_x(route_path[route_length - 1u]);
-            route_terminal_y = route_cell_center_y(route_path[route_length - 1u]);
 
             if (route_end_direction == PIPE_LEFT) {
                 route_terminal_x -= 8;
@@ -573,33 +1467,158 @@ static void begin_route_animation(void) {
     draw_score();
 }
 
-static void finish_route_animation(void) {
-    bool completed_bomb;
+static void resolve_route(void) {
+    bool completed_contract;
+    bool reset_flush;
+    bool completed_shift;
+    uint16_t route_score;
+    uint16_t streak_bonus;
 
     bubble_visible = false;
-    completed_bomb = bomb_in_flight;
-    bomb_in_flight = false;
+    reset_flush = (flush_streak != 0u);
+    completed_shift = false;
+    route_score = 0u;
+    streak_bonus = 0u;
+    route_flash_hidden = false;
+    game_state = GAME_PLAYING;
 
-    if (route_length != 0u) {
-        undo_available = false;
-        board_clear_path(&board, route_path, route_length);
-        board_compact(&board);
-
-        if (!completed_bomb) {
-            uint16_t route_score;
-
-            route_score = (uint16_t)route_length * (uint16_t)route_length * 10u;
-            score = (uint16_t)(score + route_score);
-            if (route_length >= BOMB_CHAIN_LENGTH) {
-                bomb_ready = true;
-            }
+    if (route_connected) {
+        completed_contract = (route_endpoint_matches == 2u);
+        route_score = rules_chain_score(
+            route_length,
+            route_endpoint_matches
+        );
+        score = rules_add_score(score, route_score);
+        if ((game_mode == MODE_STORY) && (route_length > longest_route)) {
+            longest_route = route_length;
         }
 
+        flush_streak = 0u;
+        if (completed_contract) {
+            if (contracts_completed != 0xffu) {
+                ++contracts_completed;
+            }
+            if (game_mode == MODE_STORY) {
+                if (contract_streak != 0xffu) {
+                    ++contract_streak;
+                }
+                if (contract_streak > best_contract_streak) {
+                    best_contract_streak = contract_streak;
+                }
+                streak_bonus = rules_story_streak_bonus(contract_streak);
+                score = rules_add_score(score, streak_bonus);
+                if (!story_overtime &&
+                    (contracts_completed == STORY_JOBS_PER_SHIFT)) {
+                    story_shift_completed = true;
+                    completed_shift = true;
+                    score = rules_add_score(score, STORY_SHIFT_BONUS);
+                }
+            }
+            board_reset(&board);
+        } else {
+            board_clear_path_and_adjacent_junk(
+                &board,
+                route_path,
+                route_length
+            );
+            board_compact(&board);
+        }
         draw_board();
-        draw_score();
+        if (completed_shift) {
+            show_shift_complete();
+        } else if (completed_contract) {
+            start_new_contract();
+        }
+        if (!completed_shift) {
+            if ((game_mode == MODE_STORY) && completed_contract) {
+                start_contract_feedback(streak_bonus);
+            } else {
+                start_score_feedback(route_score, reset_flush);
+            }
+        }
+    }
+}
+
+static void resolve_flush(void) {
+    uint16_t penalty;
+
+    bubble_visible = false;
+    route_flash_hidden = false;
+    game_state = GAME_PLAYING;
+
+    board_clear_path(&board, route_path, route_length);
+    if (route_has_impact) {
+        uint8_t column;
+        uint8_t row;
+
+        row = (uint8_t)(route_impact_cell / BOARD_WIDTH);
+        column = (uint8_t)(route_impact_cell % BOARD_WIDTH);
+        board.cells[row][column] = PIECE_EMPTY;
+    }
+    board_compact(&board);
+
+    if (flush_streak < 9u) {
+        ++flush_streak;
+    }
+    penalty = rules_flush_penalty(flush_streak);
+    score = rules_subtract_score(score, penalty);
+    if (game_mode == MODE_STORY) {
+        contract_streak = 0u;
     }
 
+    draw_board();
+    start_flush_feedback(penalty);
+}
+
+static void finish_failed_route(void) {
+    bubble_visible = false;
+    route_flash_hidden = false;
     game_state = GAME_PLAYING;
+}
+
+static void begin_route_flash(void) {
+    bubble_visible = false;
+    if (route_length == 0u) {
+        game_state = GAME_PLAYING;
+        return;
+    }
+
+    route_flash_timer = 0u;
+    route_flash_hidden = false;
+    game_state = GAME_ROUTE_FLASH;
+}
+
+static void finish_route_travel(void) {
+    if (route_should_pop) {
+        route_pop_timer = 0u;
+        bubble_visible = true;
+        game_state = GAME_ROUTE_POP;
+    } else if (route_connected) {
+        begin_route_flash();
+    } else {
+        finish_failed_route();
+    }
+}
+
+static void update_route_pop(void) {
+    ++route_pop_timer;
+    bubble_visible = ((route_pop_timer & 1u) == 0u);
+    if (route_pop_timer >= ROUTE_POP_FRAMES) {
+        resolve_flush();
+    }
+}
+
+static void update_route_flash(void) {
+    ++route_flash_timer;
+    if (route_flash_timer >= ROUTE_FLASH_FRAMES) {
+        resolve_route();
+        return;
+    }
+
+    if ((route_flash_timer % ROUTE_FLASH_INTERVAL) == 0u) {
+        route_flash_hidden = !route_flash_hidden;
+        draw_board();
+    }
 }
 
 static void update_route_animation(void) {
@@ -627,7 +1646,7 @@ static void update_route_animation(void) {
     bubble_start_y = bubble_target_y;
     ++route_target_index;
     if (route_target_index >= route_target_count) {
-        finish_route_animation();
+        finish_route_travel();
         return;
     }
 
@@ -655,10 +1674,6 @@ static void update_playing(void) {
         update_active_fall();
         return;
     }
-    if (pressed & J_SELECT) {
-        undo_last_piece();
-    }
-
     if (fish_action_timer != 0u) {
         --fish_action_timer;
     }
@@ -670,7 +1685,8 @@ static void draw_game_sprites(void) {
     uint8_t fish_frame;
     uint8_t fish_center_y;
 
-    if (game_state == GAME_ROUTE_ANIMATION) {
+    if ((game_state == GAME_ROUTE_ANIMATION) ||
+        (game_state == GAME_ROUTE_POP)) {
         fish_frame = 3u;
     } else if (fish_action_timer != 0u) {
         fish_frame = 2u;
@@ -696,26 +1712,42 @@ static void draw_game_sprites(void) {
             ((BOARD_TILE_X + (active_column * 2u)) * 8u) + 8u
         );
         active_center_y = (uint8_t)(active_pixel_y + 8u);
-        move_metasprite_ex(
-            pipes_sprite_metasprites[piece_sprite_frame[active_piece]],
-            PIPE_SPRITE_TILE_BASE,
-            SPRITE_PALETTE_PIPE,
-            ACTIVE_PIPE_OAM_BASE,
-            (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + active_center_x),
-            (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + active_center_y)
-        );
+        if (active_piece == PIECE_JUNK) {
+            move_metasprite_ex(
+                junk_sprite_metasprites[0],
+                JUNK_SPRITE_TILE_BASE,
+                SPRITE_PALETTE_JUNK,
+                ACTIVE_PIPE_OAM_BASE,
+                (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + active_center_x),
+                (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + active_center_y)
+            );
+        } else {
+            move_metasprite_ex(
+                pipes_sprite_metasprites[piece_sprite_frame[active_piece]],
+                PIPE_SPRITE_TILE_BASE,
+                SPRITE_PALETTE_PIPE,
+                ACTIVE_PIPE_OAM_BASE,
+                (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + active_center_x),
+                (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + active_center_y)
+            );
+        }
     } else {
         hide_sprites_range(ACTIVE_PIPE_OAM_BASE, BUBBLE_OAM_BASE);
     }
 
     if (bubble_visible) {
         uint8_t bubble_frame;
+        uint8_t bubble_properties;
 
         bubble_frame = (bubble_age < BUBBLE_GROW_FRAMES) ? 0u : 1u;
+        bubble_properties = SPRITE_PALETTE_BUBBLE;
+        if (bubble_is_inside_route_pipe()) {
+            bubble_properties |= OAMF_PRI;
+        }
         move_metasprite_ex(
             bubble_metasprites[bubble_frame],
             BUBBLE_SPRITE_TILE_BASE,
-            bomb_in_flight ? SPRITE_PALETTE_BOMB : SPRITE_PALETTE_BUBBLE,
+            bubble_properties,
             BUBBLE_OAM_BASE,
             (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + bubble_pixel_x),
             (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + bubble_pixel_y)
@@ -740,6 +1772,7 @@ void main(void) {
 
     load_color_palettes();
     load_sprite_assets();
+    load_high_scores();
     frame_counter = 0u;
     joy_current = 0u;
     joy_previous = 0u;
@@ -754,10 +1787,28 @@ void main(void) {
         joy_current = joypad();
         pressed = pressed_buttons();
 
+        if ((pressed & J_START) && game_state_can_pause(game_state)) {
+            pause_game();
+        } else if ((pressed & J_START) && (game_state == GAME_PAUSED)) {
+            resume_game();
+        }
+        if ((pressed & J_SELECT) && game_state_can_pause(game_state)) {
+            toggle_next_piece();
+        }
+
+        if (game_state_can_pause(game_state)) {
+            update_feedback();
+        }
+
         switch (game_state) {
             case GAME_TITLE:
-                if (pressed != 0u) {
-                    start_game();
+                draw_title_sprites();
+                if (pressed & J_SELECT) {
+                    show_saved_scores_screen();
+                } else if (pressed & J_B) {
+                    show_story_briefing();
+                } else if (pressed & (J_A | J_START)) {
+                    start_game(MODE_ARCADE);
                 }
                 break;
             case GAME_PLAYING:
@@ -772,11 +1823,45 @@ void main(void) {
                 }
                 draw_game_sprites();
                 break;
-            default:
-                draw_game_sprites();
-                if (pressed & J_START) {
-                    start_game();
+            case GAME_ROUTE_POP:
+                update_active_controls(pressed);
+                update_active_fall();
+                if (game_state == GAME_ROUTE_POP) {
+                    update_route_pop();
                 }
+                draw_game_sprites();
+                break;
+            case GAME_ROUTE_FLASH:
+                update_active_controls(pressed);
+                update_active_fall();
+                if (game_state == GAME_ROUTE_FLASH) {
+                    update_route_flash();
+                }
+                draw_game_sprites();
+                break;
+            case GAME_OVER:
+            case GAME_HIGH_SCORES:
+                if (pressed & J_START) {
+                    show_title_screen();
+                }
+                break;
+            case GAME_STORY_BRIEFING:
+                if (pressed & J_B) {
+                    show_title_screen();
+                } else if (pressed & (J_A | J_START)) {
+                    start_game(MODE_STORY);
+                }
+                break;
+            case GAME_SHIFT_COMPLETE:
+                if (pressed & J_B) {
+                    show_title_screen();
+                } else if (pressed & (J_A | J_START)) {
+                    start_story_overtime();
+                }
+                break;
+            case GAME_PAUSED:
+                break;
+            default:
                 break;
         }
     }

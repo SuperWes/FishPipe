@@ -52,6 +52,8 @@ uint8_t board_rotate_piece(uint8_t piece) {
             return PIECE_UP_RIGHT;
         case PIECE_UP_RIGHT:
             return PIECE_DOWN_RIGHT;
+        case PIECE_JUNK:
+            return PIECE_JUNK;
         default:
             return PIECE_HORIZONTAL;
     }
@@ -215,6 +217,46 @@ void board_clear_path(Board *board, const uint8_t *path, uint8_t path_length) {
         column = (uint8_t)(cell_index % BOARD_WIDTH);
         board->cells[row][column] = PIECE_EMPTY;
     }
+}
+
+void board_clear_path_and_adjacent_junk(
+    Board *board,
+    const uint8_t *path,
+    uint8_t path_length
+) {
+    uint8_t index;
+
+    for (index = 0u; index < path_length; ++index) {
+        uint8_t cell_index;
+        uint8_t row;
+        uint8_t column;
+
+        cell_index = path[index];
+        if (cell_index >= BOARD_CELLS) {
+            continue;
+        }
+
+        row = (uint8_t)(cell_index / BOARD_WIDTH);
+        column = (uint8_t)(cell_index % BOARD_WIDTH);
+        if ((column > 0u) &&
+            (board->cells[row][column - 1u] == PIECE_JUNK)) {
+            board->cells[row][column - 1u] = PIECE_EMPTY;
+        }
+        if (((column + 1u) < BOARD_WIDTH) &&
+            (board->cells[row][column + 1u] == PIECE_JUNK)) {
+            board->cells[row][column + 1u] = PIECE_EMPTY;
+        }
+        if ((row > 0u) &&
+            (board->cells[row - 1u][column] == PIECE_JUNK)) {
+            board->cells[row - 1u][column] = PIECE_EMPTY;
+        }
+        if (((row + 1u) < BOARD_HEIGHT) &&
+            (board->cells[row + 1u][column] == PIECE_JUNK)) {
+            board->cells[row + 1u][column] = PIECE_EMPTY;
+        }
+    }
+
+    board_clear_path(board, path, path_length);
 }
 
 void board_compact(Board *board) {

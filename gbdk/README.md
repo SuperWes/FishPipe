@@ -6,33 +6,79 @@ available at the repository root as a reference.
 
 ## Current gameplay
 
-- The original three-column, six-row board is restored.
+The title screen offers two modes:
+
+- **Arcade** (`A` or Start) is the existing endless score mode. Its top-five
+  leaderboard is saved to cartridge SRAM; Story bonuses never enter it.
+- **Story** (`B`) opens a short shift briefing. Complete five exact marked
+  inlet-to-outlet jobs to finish the shift. Exact jobs build a contract streak
+  worth 100, 200, 300, and so on, capped at 1,000 points per job. A failed
+  flush breaks the contract streak; ordinary connections and harmless misses
+  do not. Finishing all five jobs awards 1,000 points and opens an optional
+  overtime loop that runs one speed tier faster. Story game over shows jobs,
+  longest route, and best streak instead of modifying the Arcade leaderboard.
+- Select on the title opens the saved Arcade scores.
+
+- The board is four columns by six rows: wider than the original layout, but
+  still compact enough to read at a glance on the Game Boy screen.
 - The original purple, orange, green, and blue palettes are restored on Game
   Boy Color hardware, with a four-shade fallback on the original Game Boy.
-- A random pipe falls continuously. Left and right select its column.
-- B rotates the falling pipe.
+- The seaweed at both title-screen corners sways slowly with its original
+  two-frame animation over a clean background.
+- A random pipe or junk piece falls continuously. Left and right select its
+  column.
+- Fall speed increases across six levels as pieces land, so the pressure keeps
+  rising even when flush penalties reduce the score. The current level is
+  shown in the HUD.
+- The HUD previews the next pipe, so placements can be planned instead of
+  being purely reactive.
+- B rotates a falling pipe. Junk cannot rotate.
 - A pipe rests briefly before locking, so it can still be moved or rotated at
   the bottom of its fall.
-- Select retracts the most recently placed pipe until another pipe lands or a
-  bubble is fired.
-- Up and down move the fish between all six rows.
-- A fires a bubble through the pipe route at the fish's row. An empty-row
-  shot crosses the full screen, a broken route pops at its open joint, and a
-  route that reaches the far side visibly exits the board.
+- Select toggles the NEXT preview during a run without changing the board. On
+  the title screen, Select opens the complete saved top-five leaderboard.
+- Start pauses and resumes every active gameplay state, including bubble and
+  route-clear animations. The saved top score is displayed on the title.
+- Each round marks a random inlet in one of the lower five rows with a short
+  pipe at the left edge and a different outlet in the lower five rows with a
+  two-pipe run that continues off the right edge. The top row stays clear of
+  contract markers.
+- Up and down move the fish between all six rows. Any continuous route that
+  enters from the left and exits through the right is a valid connection.
+- A fires a bubble across the fish's current row. A shot that touches nothing
+  is a harmless miss. A bubble that strikes the outside of a piece or exits a
+  route through the top, bottom, or left triggers a failed flush.
 - Each bubble starts small, grows once after fifteen frames, and travels at a
-  consistent two pixels per frame.
+  consistent two pixels per frame. While it crosses a settled pipe, background
+  priority makes the bubble appear to travel inside the pipe instead of over
+  its face.
 - The falling pipe keeps descending during a shot and can still be moved or
   rotated while the bubble travels.
-- Every valid connected pipe is traced once, cleared, and scored.
-- Clearing a chain of five or more stores one bomb. The next A-shot aimed at
-  a row containing pipes uses the bomb to destroy the first pipe it reaches;
-  empty-row shots do not waste it.
-- Cleared columns compact before play resumes.
+- A failed flush clears every traversed pipe plus the blocking piece it
+  struck, then compacts the affected columns. Consecutive flushes cost 50,
+  150, 300, then 500 points each. The live score can fall as low as -1000;
+  `FLUSH n` remains visible in the HUD. A miss neither advances nor resets
+  this streak.
+- Every valid left-to-right connection flashes, scores, clears its pipe path
+  plus any orthogonally adjacent junk, and resets the flush streak. Completing
+  both marked endpoints instead clears the entire settled board and rolls new
+  endpoint markers.
+- Connections score `length * length * 20`. Matching either marked endpoint
+  adds 150 points plus 10 per connected pipe; matching both doubles that
+  endpoint bonus. The quadratic base favors longer planned routes, while the
+  markers remain valuable targets rather than hard requirements.
+- Junk is a seventh, non-connecting piece in the queue. It occupies stack
+  space, blocks bubbles, and is removed with everything else when a connection
+  clears the board. It averages 15 percent of drops and never appears twice
+  in succession.
 - Filling a column to the overflow line ends the game.
+- Arcade's game-over screen ranks the five best scores, using completed
+  contracts as a tiebreaker. The table is stored in battery-backed cartridge
+  SRAM and persists across power cycles in hardware and compatible emulators.
 
-Settled pipes are rendered into background tiles. Only the fish, active pipe,
-and bubble consume hardware sprites, avoiding the Game Boy's per-scanline
-sprite limit as the board fills.
+Settled pipes and junk are rendered into background tiles. Only the fish,
+active piece, and bubble consume hardware sprites, avoiding the Game Boy's
+per-scanline sprite limit as the board fills.
 
 ## Build
 
@@ -46,8 +92,14 @@ The ROM is written to `build/fish-pipe.gb`.
 
 The cartridge header is CGB-compatible rather than CGB-exclusive: the same
 ROM runs in full color on a Game Boy Color and in monochrome on DMG hardware.
+For emulator testing of the true monochrome hardware path, build a temporary
+DMG-only-header ROM with:
 
-Run the platform-independent board tests with:
+```sh
+GBDK_HOME=/absolute/path/to/gbdk make rom-dmg-test
+```
+
+Run the platform-independent board and gameplay-rule tests with:
 
 ```sh
 make test
@@ -61,8 +113,12 @@ source image changes.
 
 - `src/board.c`: board state, rotation, bounded route tracing, clearing, and
   compaction. It has no Game Boy dependencies and is host-testable.
+- `src/rules.c`: chain scoring, Story bonuses, flush penalties, and drop-based
+  difficulty.
+- `src/scores.c`: top-five ranking plus versioned, checksummed save-data
+  encoding and validation.
 - `src/main.c`: hardware setup, rendering, controls, falling-piece timing,
   bubble animation, scoring, and screen states.
-- `tests/test_board.c`: regression tests for the core rules.
+- `tests/`: regression tests for board behavior and gameplay rules.
 - `generated/`: tilemaps, tiles, and metasprites converted from the original
   Fish Pipe artwork.
