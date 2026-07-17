@@ -8,3 +8,16 @@ cache/
 user_settings.gbsres
 
 .DS_Store
+
+# GBDK intermediates (release ROMs and test captures live under ignored build/)
+/gbdk/*.adb
+/gbdk/*.asm
+/gbdk/*.cdb
+/gbdk/*.ihx
+/gbdk/*.lst
+/gbdk/*.map
+/gbdk/*.noi
+/gbdk/*.o
+/gbdk/*.rel
+/gbdk/*.rst
+/gbdk/*.sym

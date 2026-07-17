@@ -1,0 +1,98 @@
+PROJECT_NAME := fish-pipe
+ROM := build/$(PROJECT_NAME).gb
+
+GBDK_HOME ?=
+LCC := $(GBDK_HOME)/bin/lcc
+PNG2ASSET := $(GBDK_HOME)/bin/png2asset
+HOST_CC ?= cc
+
+GAME_SOURCES := \
+	src/main.c \
+	src/board.c \
+	generated/title.c \
+	generated/playfield.c \
+	generated/pipes_bg.c \
+	generated/pipes_sprite.c \
+	generated/fish.c \
+	generated/bubble.c
+
+GENERATED_HEADERS := \
+	generated/title.h \
+	generated/playfield.h \
+	generated/pipes_bg.h \
+	generated/pipes_sprite.h \
+	generated/fish.h \
+	generated/bubble.h
+
+LCCFLAGS := \
+	-Wm-yn"FISH PIPE" \
+	-Wm-yc \
+	-Wl-yt0x19 \
+	-Wm-yoA \
+	-autobank \
+	-Wb-ext=.rel \
+	-Wl-j \
+	-Isrc \
+	-Igenerated
+
+.PHONY: all rom assets test check-gbdk clean
+
+all: rom
+
+rom: check-gbdk assets $(ROM)
+
+check-gbdk:
+	@test -x "$(LCC)" || (echo "Set GBDK_HOME to a GBDK-2020 installation." && exit 1)
+	@test -x "$(PNG2ASSET)" || (echo "png2asset was not found under GBDK_HOME." && exit 1)
+
+assets: $(GAME_SOURCES) $(GENERATED_HEADERS)
+
+build:
+	mkdir -p build
+
+generated:
+	mkdir -p generated
+
+generated/title.c: ../assets/backgrounds/title.png | generated
+	$(PNG2ASSET) $< -c $@ -map -noflip -b 255
+
+generated/title.h: generated/title.c
+
+generated/playfield.c: ../assets/backgrounds/bg1.png | generated
+	$(PNG2ASSET) $< -c $@ -map -noflip -b 255
+
+generated/playfield.h: generated/playfield.c
+
+generated/pipes_bg.c: ../assets/sprites/pipes.png | generated
+	$(PNG2ASSET) $< -c $@ -map -noflip -b 255
+
+generated/pipes_bg.h: generated/pipes_bg.c
+
+generated/pipes_sprite.c: ../assets/sprites/pipes.png | generated
+	$(PNG2ASSET) $< -c $@ -sw 16 -sh 16 -spr8x16 -px 8 -py 8 -b 255
+
+generated/pipes_sprite.h: generated/pipes_sprite.c
+
+generated/fish.c: ../assets/sprites/fish.png | generated
+	$(PNG2ASSET) $< -c $@ -sw 16 -sh 16 -spr8x16 -px 8 -py 8 -b 255
+
+generated/fish.h: generated/fish.c
+
+generated/bubble.c: ../assets/sprites/bubble.png | generated
+	$(PNG2ASSET) $< -c $@ -sw 16 -sh 16 -spr8x16 -px 8 -py 8 -b 255
+
+generated/bubble.h: generated/bubble.c
+
+$(ROM): $(GAME_SOURCES) $(GENERATED_HEADERS) | build
+	$(LCC) $(LCCFLAGS) -o $@ $(GAME_SOURCES)
+
+build/test-board: tests/test_board.c src/board.c src/board.h | build
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -Isrc tests/test_board.c src/board.c -o $@
+
+test: build/test-board
+	./build/test-board
+
+clean:
+	rm -f build/$(PROJECT_NAME).gb build/$(PROJECT_NAME).map
+	rm -f build/$(PROJECT_NAME).noi build/test-board
+	rm -f *.o *.lst *.map *.ihx *.sym *.cdb *.adb *.asm *.noi *.rst *.rel
