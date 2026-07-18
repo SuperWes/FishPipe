@@ -125,7 +125,8 @@ typedef enum GameState {
     GAME_STORY_BRIEFING,
     GAME_SHIFT_COMPLETE,
     GAME_STORY_ENDING,
-    GAME_TUTORIAL_PAGE
+    GAME_TUTORIAL_PAGE,
+    GAME_STORY_MAP
 } GameState;
 
 typedef enum GameMode {
@@ -224,7 +225,9 @@ static bool tutorial_active;
 static bool tutorial_moved;
 static bool tutorial_rotated;
 static bool tutorial_ready_to_fire;
+static bool story_map_to_ending;
 
+static void show_story_map(bool ending_next);
 static void show_story_briefing(void);
 
 static const uint8_t title_seaweed_background[4] = {
@@ -1102,7 +1105,7 @@ static void finish_tutorial(void) {
     tutorial_active = false;
     story_shift_index = 0u;
     story_campaign_active = false;
-    show_story_briefing();
+    show_story_map(false);
 }
 
 static void configure_tutorial_lesson(void) {
@@ -1163,6 +1166,22 @@ static void start_tutorial_lesson(uint8_t lesson) {
 
 static void finish_tutorial_lesson(void) {
     show_tutorial_page((uint8_t)(tutorial_lesson + 1u));
+}
+
+static void show_story_map(bool ending_next) {
+    active_visible = false;
+    bubble_visible = false;
+    story_map_to_ending = ending_next;
+    prepare_story_screen();
+    story_draw_map(
+        story_shift_index,
+        ending_next
+    );
+
+    game_state = GAME_STORY_MAP;
+    SHOW_BKG;
+    SHOW_SPRITES;
+    DISPLAY_ON;
 }
 
 static void show_story_briefing(void) {
@@ -1726,7 +1745,7 @@ static void resolve_route(void) {
         draw_board();
         if (completed_shift) {
             if (story_shift_index + 1u == CAMPAIGN_SHIFT_COUNT) {
-                show_story_ending();
+                show_story_map(true);
             } else {
                 show_shift_complete();
             }
@@ -2068,7 +2087,7 @@ void main(void) {
                     story_jobs_completed = 0u;
                     story_campaign_active = false;
                     if (campaign_progress.tutorial_completed) {
-                        show_story_briefing();
+                        show_story_map(false);
                     } else {
                         show_tutorial_page(0u);
                     }
@@ -2077,7 +2096,7 @@ void main(void) {
                     story_shift_index = campaign_progress.unlocked_shift;
                     story_jobs_completed = 0u;
                     story_campaign_active = false;
-                    show_story_briefing();
+                    show_story_map(false);
                 } else if ((pressed & J_SELECT) &&
                            campaign_progress.completed) {
                     story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
@@ -2106,6 +2125,21 @@ void main(void) {
                     }
                 }
                 break;
+            case GAME_STORY_MAP:
+                story_draw_map_fish(
+                    story_shift_index,
+                    (uint8_t)((frame_counter >> 5) & 1u)
+                );
+                if (pressed & J_B) {
+                    show_story_menu();
+                } else if (pressed & (J_A | J_START)) {
+                    if (story_map_to_ending) {
+                        show_story_ending();
+                    } else {
+                        show_story_briefing();
+                    }
+                }
+                break;
             case GAME_SHIFT_COMPLETE:
                 if (pressed & J_B) {
                     show_title_screen();
@@ -2113,7 +2147,7 @@ void main(void) {
                     ++story_shift_index;
                     story_jobs_completed = 0u;
                     contract_streak = 0u;
-                    show_story_briefing();
+                    show_story_map(false);
                 }
                 break;
             case GAME_STORY_ENDING:

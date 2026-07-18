@@ -61,6 +61,11 @@ void story_draw_menu(
     bool has_continue,
     bool overtime_unlocked
 ) BANKED;
+void story_draw_map(
+    uint8_t active_shift,
+    bool ending_next
+) BANKED;
+void story_draw_map_fish(uint8_t active_shift, uint8_t frame) BANKED;
 void story_draw_briefing(uint8_t shift) BANKED;
 void story_draw_shift_complete(
     uint8_t shift,

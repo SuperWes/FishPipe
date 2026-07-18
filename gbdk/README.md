@@ -17,6 +17,12 @@ The title screen offers two modes:
   fifth restores the reef and permanently unlocks Overtime. Continue restarts
   the latest unlocked shift on a clean board rather than restoring a run in
   progress. Select starts Overtime after the campaign has been completed.
+- New Game and Continue arrive at the Reef Route map before the shift briefing.
+  Its animated fish marks the current location, `O` marks repaired areas, and
+  `X` marks locked areas. Each shift transition returns to the map, and the
+  completed five-location route leads into the ending. Every location has its
+  own node color on GBC, while the same status symbols keep the map readable
+  on monochrome hardware.
 - A fresh Story save begins with a four-part, playable Training Dive. It uses
   deterministic boards to teach moving and rotating a pipe, firing through a
   left-to-right route, matching both contract markers, recognizing a failed
@@ -137,7 +143,7 @@ source image changes.
 - `src/campaign.c`: independent, versioned Story checkpoint and training save
   data, banked to preserve fixed-ROM space.
 - `src/story_content.c`: banked Story and tutorial text, guided-board setup,
-  HUD presentation, and the five GBC color schemes.
+  Reef Route rendering, HUD presentation, and the five GBC color schemes.
 - `src/main.c`: hardware setup, rendering, controls, falling-piece timing,
   bubble animation, scoring, and screen states.
 - `tests/`: regression tests for board behavior, gameplay rules, score saves,

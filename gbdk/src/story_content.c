@@ -8,6 +8,11 @@
 #include <stdio.h>
 
 #include "campaign.h"
+#include "fish.h"
+
+#define STORY_MAP_TILE_BASE 36u
+#define STORY_MAP_HORIZONTAL_TILE STORY_MAP_TILE_BASE
+#define STORY_MAP_VERTICAL_TILE (STORY_MAP_TILE_BASE + 1u)
 
 typedef struct StoryColorScheme {
     palette_color_t playfield[4];
@@ -59,6 +64,23 @@ static const StoryColorScheme story_color_schemes[CAMPAIGN_SHIFT_COUNT] = {
         {RGBHTML(0xffffff), RGBHTML(0xffccd5), RGBHTML(0xff4d6d), RGBHTML(0x240046)},
         {RGBHTML(0xfff0f3), RGBHTML(0xffb3c1), RGBHTML(0xff4d6d), RGBHTML(0x800f2f)}
     }
+};
+
+static const uint8_t story_map_node_x[CAMPAIGN_SHIFT_COUNT] = {
+    3u, 14u, 14u, 3u, 3u
+};
+
+static const uint8_t story_map_node_y[CAMPAIGN_SHIFT_COUNT] = {
+    4u, 4u, 8u, 8u, 12u
+};
+
+static uint8_t story_map_node_attribute;
+
+static const uint8_t story_map_tiles[32] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff,
+    0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18,
+    0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18
 };
 
 static void story_print_score(int32_t score) {
@@ -316,6 +338,103 @@ void story_draw_menu(
     }
     gotoxy(5u, 15u);
     printf("B TO TITLE");
+}
+
+static void story_print_map_location(uint8_t shift) {
+    switch (shift) {
+        case 0u: printf("CORAL NURSERY"); break;
+        case 1u: printf("KELP FOREST"); break;
+        case 2u: printf("OLD REEF"); break;
+        case 3u: printf("DEEP TRENCH"); break;
+        default: printf("HEART PUMP"); break;
+    }
+}
+
+void story_draw_map(
+    uint8_t active_shift,
+    bool ending_next
+) BANKED {
+    uint8_t index;
+
+    gotoxy(5u, 1u);
+    printf("REEF ROUTE");
+    gotoxy(3u, 2u);
+    printf("O DONE  X LOCK");
+
+    set_bkg_data(STORY_MAP_TILE_BASE, 2u, story_map_tiles);
+    fill_bkg_rect(4u, 4u, 10u, 1u, STORY_MAP_HORIZONTAL_TILE);
+    fill_bkg_rect(14u, 5u, 1u, 3u, STORY_MAP_VERTICAL_TILE);
+    fill_bkg_rect(4u, 8u, 10u, 1u, STORY_MAP_HORIZONTAL_TILE);
+    fill_bkg_rect(3u, 9u, 1u, 3u, STORY_MAP_VERTICAL_TILE);
+
+    if (_cpu == CGB_TYPE) {
+        set_sprite_palette(0u, 1u, story_color_schemes[active_shift].fish);
+        for (index = 0u; index < CAMPAIGN_SHIFT_COUNT; ++index) {
+            set_bkg_palette(
+                (uint8_t)(3u + index),
+                1u,
+                story_color_schemes[index].ui
+            );
+        }
+    }
+
+    for (index = 0u; index < CAMPAIGN_SHIFT_COUNT; ++index) {
+        gotoxy(story_map_node_x[index], story_map_node_y[index]);
+        if (ending_next || (index < active_shift)) {
+            printf("O");
+        } else if (index > active_shift) {
+            printf("X");
+        } else {
+            printf("%u", (uint16_t)(index + 1u));
+        }
+
+        if (_cpu == CGB_TYPE) {
+            story_map_node_attribute = (uint8_t)(3u + index);
+            set_bkg_attributes(
+                story_map_node_x[index],
+                story_map_node_y[index],
+                1u,
+                1u,
+                &story_map_node_attribute
+            );
+        }
+    }
+
+    gotoxy(2u, 14u);
+    if (ending_next) {
+        printf("ALL AREAS REPAIRED");
+        gotoxy(3u, 16u); printf("START ENDING");
+    } else {
+        printf("AT ");
+        story_print_map_location(active_shift);
+        gotoxy(3u, 16u);
+        printf("START SHIFT %u", (uint16_t)(active_shift + 1u));
+    }
+    gotoxy(7u, 17u);
+    printf("B MENU");
+
+    story_draw_map_fish(active_shift, 0u);
+}
+
+void story_draw_map_fish(uint8_t active_shift, uint8_t frame) BANKED {
+    uint8_t center_x;
+    uint8_t center_y;
+
+    if ((active_shift == 1u) || (active_shift == 2u)) {
+        center_x = 132u;
+    } else {
+        center_x = 12u;
+    }
+    center_y = (uint8_t)((story_map_node_y[active_shift] * 8u) + 4u);
+    move_metasprite_ex(
+        fish_metasprites[frame & 1u],
+        0u,
+        OAMF_CGB_PAL0,
+        0u,
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + center_x),
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + center_y)
+    );
+    hide_sprites_range(2u, MAX_HARDWARE_SPRITES);
 }
 
 void story_draw_briefing(uint8_t shift) BANKED {
