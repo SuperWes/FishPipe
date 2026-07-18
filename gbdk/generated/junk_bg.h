@@ -11,19 +11,19 @@
 #define junk_bg_TILE_ORIGIN 0
 #define junk_bg_TILE_W 8
 #define junk_bg_TILE_H 8
-#define junk_bg_WIDTH 16
+#define junk_bg_WIDTH 64
 #define junk_bg_HEIGHT 16
-#define junk_bg_TILE_COUNT 4
+#define junk_bg_TILE_COUNT 16
 #define junk_bg_PALETTE_COUNT 1
 #define junk_bg_COLORS_PER_PALETTE 4
 #define junk_bg_TOTAL_COLORS 4
 #define junk_bg_MAP_ATTRIBUTES 0
-extern const unsigned char junk_bg_map[4];
+extern const unsigned char junk_bg_map[16];
 #define junk_bg_map_attributes junk_bg_map
 
 BANKREF_EXTERN(junk_bg)
 
 extern const palette_color_t junk_bg_palettes[4];
-extern const uint8_t junk_bg_tiles[64];
+extern const uint8_t junk_bg_tiles[256];
 
 #endif

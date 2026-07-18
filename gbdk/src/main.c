@@ -9,6 +9,7 @@
 
 #include "board.h"
 #include "bubble.h"
+#include "campaign.h"
 #include "fish.h"
 #include "junk_bg.h"
 #include "junk_sprite.h"
@@ -17,6 +18,7 @@
 #include "playfield.h"
 #include "rules.h"
 #include "scores.h"
+#include "story_content.h"
 #include "title.h"
 #include "title_seaweed.h"
 
@@ -100,6 +102,7 @@
 #define FISH_MOUTH_PIXEL_X 30u
 #define OFFSCREEN_RIGHT_PIXEL_X ((SCREEN_TILE_WIDTH * 8u) + 8u)
 #define SRAM_START_ADDRESS 0xa000u
+#define CAMPAIGN_SRAM_OFFSET 32u
 
 #define RAND_RANGE_8BIT(random_value, range) \
     ((uint8_t)((((uint16_t)((random_value) & 0xffu)) * (range)) >> 8))
@@ -113,8 +116,10 @@ typedef enum GameState {
     GAME_OVER,
     GAME_PAUSED,
     GAME_HIGH_SCORES,
+    GAME_STORY_MENU,
     GAME_STORY_BRIEFING,
-    GAME_SHIFT_COMPLETE
+    GAME_SHIFT_COMPLETE,
+    GAME_STORY_ENDING
 } GameState;
 
 typedef enum GameMode {
@@ -194,12 +199,16 @@ static uint8_t junk_tile_buffer[junk_bg_TILE_COUNT * 16u];
 static HighScoreTable high_scores;
 static uint8_t high_score_save_data[HIGH_SCORE_SAVE_SIZE];
 static uint8_t last_high_score_rank;
+static CampaignProgress campaign_progress;
+static uint8_t campaign_save_data[CAMPAIGN_SAVE_SIZE];
 static GameMode game_mode;
 static uint8_t contract_streak;
 static uint8_t best_contract_streak;
 static uint8_t longest_route;
+static uint8_t story_shift_index;
+static uint8_t story_jobs_completed;
 static bool story_overtime;
-static bool story_shift_completed;
+static bool story_campaign_active;
 
 static const uint8_t title_seaweed_background[4] = {
     0u, 0u,
@@ -230,6 +239,18 @@ static const palette_color_t score_screen_palette[] = {
     RGBHTML(0xd880d8),
     RGBHTML(0x8000a0),
     RGBHTML(0x5431ff)
+};
+
+static const uint8_t story_junk_roll_sides[CAMPAIGN_SHIFT_COUNT] = {
+    18u, 17u, 18u, 16u, 18u
+};
+
+static const uint8_t story_junk_roll_wins[CAMPAIGN_SHIFT_COUNT] = {
+    2u, 3u, 4u, 4u, 5u
+};
+
+static const uint8_t story_level_bonus[CAMPAIGN_SHIFT_COUNT] = {
+    0u, 0u, 1u, 1u, 2u
 };
 
 static const uint8_t piece_sprite_frame[PIECE_COUNT] = {
@@ -295,6 +316,41 @@ static void save_high_scores(void) {
     SWITCH_RAM(0u);
     for (index = 0u; index < HIGH_SCORE_SAVE_SIZE; ++index) {
         sram[index] = high_score_save_data[index];
+    }
+    DISABLE_RAM;
+}
+
+static void load_campaign_progress(void) {
+    volatile uint8_t *sram;
+    uint8_t index;
+
+    sram = (volatile uint8_t *)(
+        SRAM_START_ADDRESS + CAMPAIGN_SRAM_OFFSET
+    );
+    ENABLE_RAM;
+    SWITCH_RAM(0u);
+    for (index = 0u; index < CAMPAIGN_SAVE_SIZE; ++index) {
+        campaign_save_data[index] = sram[index];
+    }
+    DISABLE_RAM;
+
+    if (!campaign_decode(&campaign_progress, campaign_save_data)) {
+        campaign_reset(&campaign_progress);
+    }
+}
+
+static void save_campaign_progress(void) {
+    volatile uint8_t *sram;
+    uint8_t index;
+
+    campaign_encode(&campaign_progress, campaign_save_data);
+    sram = (volatile uint8_t *)(
+        SRAM_START_ADDRESS + CAMPAIGN_SRAM_OFFSET
+    );
+    ENABLE_RAM;
+    SWITCH_RAM(0u);
+    for (index = 0u; index < CAMPAIGN_SAVE_SIZE; ++index) {
+        sram[index] = campaign_save_data[index];
     }
     DISABLE_RAM;
 }
@@ -550,9 +606,9 @@ static void draw_score(void) {
             printf("OT S%u", (uint16_t)contract_streak);
         } else {
             printf(
-                "J%u-5 S%u",
-                (uint16_t)(contracts_completed + 1u),
-                (uint16_t)contract_streak
+                "%u J%u-5",
+                (uint16_t)(story_shift_index + 1u),
+                (uint16_t)(story_jobs_completed + 1u)
             );
         }
     } else {
@@ -766,6 +822,7 @@ static void draw_title_sprites(void) {
 
 static void show_title_screen(void) {
     DISPLAY_OFF;
+    story_campaign_active = false;
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
     load_color_palettes();
 
@@ -822,14 +879,23 @@ static void show_title_screen(void) {
 static uint8_t random_piece(void) {
     uint8_t random_value;
     uint8_t roll;
+    uint8_t roll_sides;
+    uint8_t roll_wins;
+    uint16_t roll_limit;
 
-    /* Three junk outcomes in 17 eligible rolls become exactly 15 percent
-       over time once consecutive junk pieces are rejected. */
+    roll_sides = JUNK_ELIGIBLE_ROLL_SIDES;
+    roll_wins = JUNK_ELIGIBLE_ROLL_WINS;
+    if (game_mode == MODE_STORY) {
+        roll_sides = story_junk_roll_sides[story_shift_index];
+        roll_wins = story_junk_roll_wins[story_shift_index];
+    }
+    roll_limit = (uint16_t)((256u / roll_sides) * roll_sides);
+
     do {
         random_value = (uint8_t)rand();
-    } while (random_value == 255u);
-    roll = (uint8_t)(random_value % JUNK_ELIGIBLE_ROLL_SIDES);
-    if (roll < JUNK_ELIGIBLE_ROLL_WINS) {
+    } while ((uint16_t)random_value >= roll_limit);
+    roll = (uint8_t)(random_value % roll_sides);
+    if (roll < roll_wins) {
         return PIECE_JUNK;
     }
 
@@ -868,7 +934,7 @@ static void start_new_contract(void) {
 static void spawn_active_piece(void) {
     active_column = 1u;
     active_piece = next_piece;
-    /* A 3-in-17 eligible roll plus no repeats averages exactly 15 percent. */
+    /* Consecutive junk pieces are rejected in every mode and shift. */
     do {
         next_piece = random_piece();
     } while ((active_piece == PIECE_JUNK) &&
@@ -881,6 +947,11 @@ static void spawn_active_piece(void) {
 }
 
 static void prepare_playfield_screen(void) {
+    if (game_mode == MODE_STORY) {
+        story_load_gameplay_colors(story_shift_index);
+    } else {
+        load_color_palettes();
+    }
     set_bkg_data(PLAYFIELD_TILE_BASE, playfield_TILE_COUNT, playfield_tiles);
     set_bkg_data(PIPE_BACKGROUND_TILE_BASE, pipes_bg_TILE_COUNT, pipes_bg_tiles);
     remap_opaque_junk_tiles(junk_bg_tiles, junk_bg_TILE_COUNT);
@@ -900,18 +971,10 @@ static void prepare_playfield_screen(void) {
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
 }
 
-static void start_game(GameMode selected_mode) {
-    uint16_t seed;
-
-    seed = (uint16_t)(((uint16_t)DIV_REG << 8) | frame_counter);
-    initarand(seed);
-
+static void start_clean_playfield(void) {
     DISPLAY_OFF;
-    game_mode = selected_mode;
     board_reset(&board);
-    score = 0u;
     pieces_landed = 0u;
-    contracts_completed = 0u;
     fish_action_timer = 0u;
     contract_initialized = false;
     bubble_visible = false;
@@ -927,11 +990,6 @@ static void start_game(GameMode selected_mode) {
     feedback_timer = 0u;
     feedback_score = 0u;
     feedback_reset_flush = false;
-    contract_streak = 0u;
-    best_contract_streak = 0u;
-    longest_route = 0u;
-    story_overtime = false;
-    story_shift_completed = false;
 
     prepare_playfield_screen();
     draw_board();
@@ -946,29 +1004,39 @@ static void start_game(GameMode selected_mode) {
     DISPLAY_ON;
 }
 
-static void start_story_overtime(void) {
-    DISPLAY_OFF;
-    story_overtime = true;
-    board_reset(&board);
-    bubble_visible = false;
-    active_visible = false;
-    route_length = 0u;
-    route_connected = false;
-    route_has_impact = false;
-    route_should_pop = false;
-    route_flash_hidden = false;
-    feedback_kind = FEEDBACK_NONE;
-    feedback_timer = 0u;
+static void start_game(GameMode selected_mode, bool start_overtime) {
+    uint16_t seed;
 
-    prepare_playfield_screen();
-    draw_board();
-    draw_score();
-    start_new_contract();
-    spawn_active_piece();
-    game_state = GAME_PLAYING;
-    SHOW_BKG;
-    SHOW_SPRITES;
-    DISPLAY_ON;
+    seed = (uint16_t)(((uint16_t)DIV_REG << 8) | frame_counter);
+    initarand(seed);
+
+    game_mode = selected_mode;
+    if (selected_mode == MODE_ARCADE) {
+        story_shift_index = 0u;
+    }
+    score = 0u;
+    contracts_completed = 0u;
+    contract_streak = 0u;
+    best_contract_streak = 0u;
+    longest_route = 0u;
+    story_jobs_completed = 0u;
+    story_overtime = start_overtime;
+    story_campaign_active = (selected_mode == MODE_STORY);
+    start_clean_playfield();
+}
+
+static void start_next_story_shift(void) {
+    story_jobs_completed = 0u;
+    contract_streak = 0u;
+    story_overtime = false;
+    start_clean_playfield();
+}
+
+static void start_story_overtime(void) {
+    story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
+    story_jobs_completed = 0u;
+    story_overtime = true;
+    start_clean_playfield();
 }
 
 static void prepare_high_score_screen(void) {
@@ -991,22 +1059,29 @@ static void prepare_high_score_screen(void) {
     );
 }
 
-static void show_story_briefing(void) {
+static void prepare_story_screen(void) {
     prepare_high_score_screen();
-    gotoxy(5u, 1u);
-    printf("STORY MODE");
-    gotoxy(4u, 3u);
-    printf("MORNING SHIFT");
-    gotoxy(3u, 5u);
-    printf("THE REEF NEEDS");
-    gotoxy(1u, 6u);
-    printf("FIVE PIPE REPAIRS");
-    gotoxy(1u, 8u);
-    printf("MATCH BOTH MARKERS");
-    gotoxy(3u, 13u);
-    printf("START TO WORK");
-    gotoxy(5u, 15u);
-    printf("B TO TITLE");
+    story_load_text_colors(story_shift_index);
+}
+
+static void show_story_menu(void) {
+    story_campaign_active = false;
+    prepare_high_score_screen();
+    story_draw_menu(
+        campaign_progress.unlocked_shift,
+        campaign_has_continue(&campaign_progress),
+        campaign_progress.completed
+    );
+
+    game_state = GAME_STORY_MENU;
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
+static void show_story_briefing(void) {
+    prepare_story_screen();
+    story_draw_briefing(story_shift_index);
 
     game_state = GAME_STORY_BRIEFING;
     SHOW_BKG;
@@ -1018,27 +1093,26 @@ static void show_shift_complete(void) {
     active_visible = false;
     bubble_visible = false;
     game_state = GAME_SHIFT_COMPLETE;
-    prepare_high_score_screen();
+    prepare_story_screen();
+    story_draw_shift_complete(
+        story_shift_index,
+        contract_streak,
+        longest_route,
+        score,
+        STORY_SHIFT_BONUS
+    );
 
-    gotoxy(3u, 1u);
-    printf("SHIFT COMPLETE");
-    gotoxy(3u, 3u);
-    printf("THE REEF FLOWS");
-    gotoxy(4u, 5u);
-    printf("JOBS 5 OF 5");
-    gotoxy(4u, 7u);
-    printf("STREAK %u", (uint16_t)contract_streak);
-    gotoxy(4u, 8u);
-    printf("LONGEST %u", (uint16_t)longest_route);
-    gotoxy(4u, 10u);
-    printf("BONUS %u", (uint16_t)STORY_SHIFT_BONUS);
-    gotoxy(4u, 11u);
-    printf("SCORE ");
-    print_score_value();
-    gotoxy(3u, 14u);
-    printf("START OVERTIME");
-    gotoxy(5u, 16u);
-    printf("B TO TITLE");
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
+static void show_story_ending(void) {
+    active_visible = false;
+    bubble_visible = false;
+    game_state = GAME_STORY_ENDING;
+    prepare_story_screen();
+    story_draw_ending(score);
 
     SHOW_BKG;
     HIDE_SPRITES;
@@ -1046,61 +1120,30 @@ static void show_shift_complete(void) {
 }
 
 static void show_story_results(void) {
-    prepare_high_score_screen();
-    gotoxy(5u, 1u);
-    printf("STORY OVER");
-    gotoxy(4u, 3u);
-    printf("SCORE ");
-    print_score_value();
-    gotoxy(4u, 5u);
-    printf("JOBS %u", (uint16_t)contracts_completed);
-    gotoxy(4u, 6u);
-    printf("LONGEST %u", (uint16_t)longest_route);
-    gotoxy(4u, 7u);
-    printf("BEST STREAK %u", (uint16_t)best_contract_streak);
-    gotoxy(2u, 10u);
-    if (story_shift_completed) {
-        printf("SHIFT COMPLETED");
-    } else {
-        printf("SHIFT INCOMPLETE");
-    }
-    gotoxy(3u, 16u);
-    printf("START TO TITLE");
+    prepare_story_screen();
+    story_draw_results(
+        story_shift_index,
+        story_jobs_completed,
+        longest_route,
+        best_contract_streak,
+        score,
+        campaign_has_continue(&campaign_progress)
+    );
 
     SHOW_BKG;
     HIDE_SPRITES;
     DISPLAY_ON;
 }
 
-static void draw_high_score_rows(uint8_t first_row, uint8_t marked_rank) {
-    uint8_t index;
-
-    for (index = 0u; index < HIGH_SCORE_COUNT; ++index) {
-        uint8_t row;
-
-        row = (uint8_t)(first_row + index);
-        gotoxy(1u, row);
-        printf((index == marked_rank) ? ">" : " ");
-        gotoxy(2u, row);
-        if (high_scores.entries[index].score == 0u) {
-            printf("%u  0", (uint16_t)(index + 1u));
-        } else {
-            printf(
-                "%u  %u",
-                (uint16_t)(index + 1u),
-                high_scores.entries[index].score
-            );
-            gotoxy(13u, row);
-            printf("C%u", (uint16_t)high_scores.entries[index].contracts);
-        }
-    }
-}
-
 static void show_saved_scores_screen(void) {
     prepare_high_score_screen();
     gotoxy(3u, 2u);
     printf("ARCADE SCORES");
-    draw_high_score_rows(5u, HIGH_SCORE_NO_RANK);
+    story_draw_high_score_rows(
+        &high_scores,
+        5u,
+        HIGH_SCORE_NO_RANK
+    );
     gotoxy(3u, 16u);
     printf("START TO TITLE");
 
@@ -1147,7 +1190,11 @@ static void enter_game_over(void) {
     printf("CONTRACTS %u", (uint16_t)contracts_completed);
     gotoxy(5u, 6u);
     printf("TOP SCORES");
-    draw_high_score_rows(8u, last_high_score_rank);
+    story_draw_high_score_rows(
+        &high_scores,
+        8u,
+        last_high_score_rank
+    );
 
     if (last_high_score_rank == 0u) {
         gotoxy(3u, 14u);
@@ -1250,14 +1297,19 @@ static void update_active_controls(uint8_t pressed) {
 static void update_active_fall(void) {
     uint8_t destination_y;
     uint8_t fall_speed;
+    uint8_t level_bonus;
 
     destination_y = landing_pixel_y(active_column);
     if (active_pixel_y < destination_y) {
         active_lock_counter = 0u;
-        fall_speed = rules_fall_speed_with_bonus(
-            pieces_landed,
-            ((game_mode == MODE_STORY) && story_overtime) ? 1u : 0u
-        );
+        level_bonus = 0u;
+        if (game_mode == MODE_STORY) {
+            level_bonus = story_level_bonus[story_shift_index];
+            if (story_overtime) {
+                ++level_bonus;
+            }
+        }
+        fall_speed = rules_fall_speed_with_bonus(pieces_landed, level_bonus);
         active_fall_counter = (uint8_t)(
             active_fall_counter + fall_speed
         );
@@ -1507,11 +1559,23 @@ static void resolve_route(void) {
                 }
                 streak_bonus = rules_story_streak_bonus(contract_streak);
                 score = rules_add_score(score, streak_bonus);
-                if (!story_overtime &&
-                    (contracts_completed == STORY_JOBS_PER_SHIFT)) {
-                    story_shift_completed = true;
-                    completed_shift = true;
-                    score = rules_add_score(score, STORY_SHIFT_BONUS);
+                if (!story_overtime) {
+                    if (story_jobs_completed != STORY_JOBS_PER_SHIFT) {
+                        ++story_jobs_completed;
+                    }
+                    if (story_jobs_completed == STORY_JOBS_PER_SHIFT) {
+                        completed_shift = true;
+                        score = rules_add_score(score, STORY_SHIFT_BONUS);
+                        if (story_shift_index + 1u < CAMPAIGN_SHIFT_COUNT) {
+                            campaign_unlock_shift(
+                                &campaign_progress,
+                                (uint8_t)(story_shift_index + 1u)
+                            );
+                        } else {
+                            campaign_mark_completed(&campaign_progress);
+                        }
+                        save_campaign_progress();
+                    }
                 }
             }
             board_reset(&board);
@@ -1525,7 +1589,11 @@ static void resolve_route(void) {
         }
         draw_board();
         if (completed_shift) {
-            show_shift_complete();
+            if (story_shift_index + 1u == CAMPAIGN_SHIFT_COUNT) {
+                show_story_ending();
+            } else {
+                show_shift_complete();
+            }
         } else if (completed_contract) {
             start_new_contract();
         }
@@ -1773,6 +1841,7 @@ void main(void) {
     load_color_palettes();
     load_sprite_assets();
     load_high_scores();
+    load_campaign_progress();
     frame_counter = 0u;
     joy_current = 0u;
     joy_previous = 0u;
@@ -1806,9 +1875,9 @@ void main(void) {
                 if (pressed & J_SELECT) {
                     show_saved_scores_screen();
                 } else if (pressed & J_B) {
-                    show_story_briefing();
+                    show_story_menu();
                 } else if (pressed & (J_A | J_START)) {
-                    start_game(MODE_ARCADE);
+                    start_game(MODE_ARCADE, false);
                 }
                 break;
             case GAME_PLAYING:
@@ -1845,14 +1914,48 @@ void main(void) {
                     show_title_screen();
                 }
                 break;
-            case GAME_STORY_BRIEFING:
+            case GAME_STORY_MENU:
                 if (pressed & J_B) {
                     show_title_screen();
+                } else if (pressed & J_A) {
+                    story_shift_index = 0u;
+                    story_jobs_completed = 0u;
+                    story_campaign_active = false;
+                    show_story_briefing();
+                } else if ((pressed & J_START) &&
+                           campaign_has_continue(&campaign_progress)) {
+                    story_shift_index = campaign_progress.unlocked_shift;
+                    story_jobs_completed = 0u;
+                    story_campaign_active = false;
+                    show_story_briefing();
+                } else if ((pressed & J_SELECT) &&
+                           campaign_progress.completed) {
+                    story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
+                    start_game(MODE_STORY, true);
+                }
+                break;
+            case GAME_STORY_BRIEFING:
+                if (pressed & J_B) {
+                    show_story_menu();
                 } else if (pressed & (J_A | J_START)) {
-                    start_game(MODE_STORY);
+                    if (story_campaign_active) {
+                        start_next_story_shift();
+                    } else {
+                        start_game(MODE_STORY, false);
+                    }
                 }
                 break;
             case GAME_SHIFT_COMPLETE:
+                if (pressed & J_B) {
+                    show_title_screen();
+                } else if (pressed & (J_A | J_START)) {
+                    ++story_shift_index;
+                    story_jobs_completed = 0u;
+                    contract_streak = 0u;
+                    show_story_briefing();
+                }
+                break;
+            case GAME_STORY_ENDING:
                 if (pressed & J_B) {
                     show_title_screen();
                 } else if (pressed & (J_A | J_START)) {

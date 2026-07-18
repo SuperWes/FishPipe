@@ -13,7 +13,7 @@
 #define junk_sprite_TILE_H 16
 #define junk_sprite_WIDTH 16
 #define junk_sprite_HEIGHT 16
-#define junk_sprite_TILE_COUNT 4
+#define junk_sprite_TILE_COUNT 10
 #define junk_sprite_PALETTE_COUNT 1
 #define junk_sprite_COLORS_PER_PALETTE 4
 #define junk_sprite_TOTAL_COLORS 4
@@ -21,11 +21,11 @@
 #define junk_sprite_PIVOT_Y 8
 #define junk_sprite_PIVOT_W 16
 #define junk_sprite_PIVOT_H 16
-extern const metasprite_t* const junk_sprite_metasprites[1];
+extern const metasprite_t* const junk_sprite_metasprites[4];
 
 BANKREF_EXTERN(junk_sprite)
 
 extern const palette_color_t junk_sprite_palettes[4];
-extern const uint8_t junk_sprite_tiles[64];
+extern const uint8_t junk_sprite_tiles[160];
 
 #endif

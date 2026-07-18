@@ -11,6 +11,8 @@ GAME_SOURCES := \
 	src/main.c \
 	src/board.c \
 	src/rules.c \
+	src/campaign.c \
+	src/story_content.c \
 	src/scores.c \
 	generated/title.c \
 	generated/playfield.c \
@@ -125,14 +127,19 @@ build/test-rules: tests/test_rules.c src/rules.c src/rules.h | build
 build/test-scores: tests/test_scores.c src/scores.c src/scores.h | build
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -Isrc tests/test_scores.c src/scores.c -o $@
 
-test: build/test-board build/test-rules build/test-scores
+build/test-campaign: tests/test_campaign.c src/campaign.c src/campaign.h | build
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -Isrc tests/test_campaign.c src/campaign.c -o $@
+
+test: build/test-board build/test-rules build/test-scores build/test-campaign
 	./build/test-board
 	./build/test-rules
 	./build/test-scores
+	./build/test-campaign
 
 clean:
 	rm -f build/$(PROJECT_NAME).gb build/$(PROJECT_NAME).map
 	rm -f build/$(PROJECT_NAME)-dmg-test.gb build/$(PROJECT_NAME)-dmg-test.map
 	rm -f build/$(PROJECT_NAME)-dmg-test.noi
 	rm -f build/$(PROJECT_NAME).noi build/test-board build/test-rules
+	rm -f build/test-scores build/test-campaign
 	rm -f *.o *.lst *.map *.ihx *.sym *.cdb *.adb *.asm *.noi *.rst *.rel

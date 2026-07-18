@@ -10,13 +10,20 @@ The title screen offers two modes:
 
 - **Arcade** (`A` or Start) is the existing endless score mode. Its top-five
   leaderboard is saved to cartridge SRAM; Story bonuses never enter it.
-- **Story** (`B`) opens a short shift briefing. Complete five exact marked
-  inlet-to-outlet jobs to finish the shift. Exact jobs build a contract streak
-  worth 100, 200, 300, and so on, capped at 1,000 points per job. A failed
-  flush breaks the contract streak; ordinary connections and harmless misses
-  do not. Finishing all five jobs awards 1,000 points and opens an optional
-  overtime loop that runs one speed tier faster. Story game over shows jobs,
-  longest route, and best streak instead of modifying the Arcade leaderboard.
+- **Story** (`B`) opens a campaign menu with New Game and Continue. Repair five
+  exact marked inlet-to-outlet jobs in each of five shifts: Coral Nursery,
+  Kelp Forest, Old Reef, Deep Trench, and Heart Pump. Each completed shift
+  saves the next checkpoint, awards 1,000 points, and advances the story; the
+  fifth restores the reef and permanently unlocks Overtime. Continue restarts
+  the latest unlocked shift on a clean board rather than restoring a run in
+  progress. Select starts Overtime after the campaign has been completed.
+- Each Story shift has its own Game Boy Color palette, junk frequency, and
+  starting pressure. The original monochrome rendering is retained on DMG
+  hardware. Exact jobs build a contract streak worth 100, 200, 300, and so on,
+  capped at 1,000 points per job. A failed flush breaks the contract streak;
+  ordinary connections and harmless misses do not. Story game over shows the
+  current shift, jobs, longest route, and best streak without modifying the
+  Arcade leaderboard.
 - Select on the title opens the saved Arcade scores.
 
 - The board is four columns by six rows: wider than the original layout, but
@@ -117,8 +124,11 @@ source image changes.
   difficulty.
 - `src/scores.c`: top-five ranking plus versioned, checksummed save-data
   encoding and validation.
+- `src/campaign.c`: independent, versioned Story checkpoint save data.
+- `src/story_content.c`: banked Story text and the five GBC color schemes.
 - `src/main.c`: hardware setup, rendering, controls, falling-piece timing,
   bubble animation, scoring, and screen states.
-- `tests/`: regression tests for board behavior and gameplay rules.
+- `tests/`: regression tests for board behavior, gameplay rules, score saves,
+  and campaign saves.
 - `generated/`: tilemaps, tiles, and metasprites converted from the original
   Fish Pipe artwork.
