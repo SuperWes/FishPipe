@@ -94,6 +94,8 @@
 #define ROUTE_FLASH_FRAMES 18u
 #define ROUTE_FLASH_INTERVAL 3u
 #define SCORE_FEEDBACK_FRAMES 60u
+#define TUTORIAL_RETRY_FRAMES 45u
+#define TUTORIAL_LESSON_COUNT 4u
 #define TITLE_SEAWEED_FRAME_SHIFT 5u
 #define TITLE_SEAWEED_TILE_Y 14u
 #define TITLE_SEAWEED_CENTER_Y (15u * 8u)
@@ -122,7 +124,8 @@ typedef enum GameState {
     GAME_STORY_MENU,
     GAME_STORY_BRIEFING,
     GAME_SHIFT_COMPLETE,
-    GAME_STORY_ENDING
+    GAME_STORY_ENDING,
+    GAME_TUTORIAL_PAGE
 } GameState;
 
 typedef enum GameMode {
@@ -131,10 +134,10 @@ typedef enum GameMode {
 } GameMode;
 
 typedef enum FeedbackKind {
-    FEEDBACK_NONE = 0,
-    FEEDBACK_SCORE,
-    FEEDBACK_FLUSH,
-    FEEDBACK_CONTRACT
+    FEEDBACK_NONE = STORY_FEEDBACK_NONE,
+    FEEDBACK_SCORE = STORY_FEEDBACK_SCORE,
+    FEEDBACK_FLUSH = STORY_FEEDBACK_FLUSH,
+    FEEDBACK_CONTRACT = STORY_FEEDBACK_CONTRACT
 } FeedbackKind;
 
 static Board board;
@@ -212,6 +215,17 @@ static uint8_t story_shift_index;
 static uint8_t story_jobs_completed;
 static bool story_overtime;
 static bool story_campaign_active;
+static StoryHudState hud_state;
+static TutorialLessonSetup tutorial_setup;
+static uint8_t tutorial_page;
+static uint8_t tutorial_lesson;
+static uint8_t tutorial_retry_timer;
+static bool tutorial_active;
+static bool tutorial_moved;
+static bool tutorial_rotated;
+static bool tutorial_ready_to_fire;
+
+static void show_story_briefing(void);
 
 static const uint8_t title_seaweed_background[4] = {
     0u, 0u,
@@ -486,6 +500,13 @@ static void draw_contract(void) {
 }
 
 static void draw_next_piece(void) {
+    if (tutorial_active) {
+        restore_playfield_region(NEXT_LABEL_TILE_X, NEXT_LABEL_TILE_Y);
+        restore_playfield_region(18u, NEXT_LABEL_TILE_Y);
+        restore_playfield_region(NEXT_PIECE_TILE_X, NEXT_PIECE_TILE_Y);
+        return;
+    }
+
     gotoxy(NEXT_LABEL_TILE_X, NEXT_LABEL_TILE_Y);
     printf("NEXT");
     set_palette_region(
@@ -573,62 +594,28 @@ static uint8_t landing_pixel_y(uint8_t column) {
     return slot_pixel_y(board_column_height(&board, column));
 }
 
-static void print_score_value(void) {
-    if (score < 0L) {
-        printf("-%u", (uint16_t)(-score));
-    } else {
-        printf("%u", (uint16_t)score);
-    }
-}
-
 static void draw_score(void) {
-    uint8_t level;
-
-    level = (uint8_t)(rules_level(pieces_landed) + 1u);
-    gotoxy(1u, 1u);
-    printf("SCORE");
-    gotoxy(1u, 2u);
-    printf("      ");
-    gotoxy(1u, 2u);
-    print_score_value();
-    gotoxy(0u, 3u);
-    printf("        ");
-    gotoxy((feedback_kind == FEEDBACK_CONTRACT) ? 0u : 1u, 3u);
-    if (feedback_timer != 0u) {
-        if (feedback_kind == FEEDBACK_FLUSH) {
-            printf("F%u -%u", flush_streak, feedback_score);
-        } else if (feedback_kind == FEEDBACK_CONTRACT) {
-            printf("S%u+%u", contract_streak, feedback_score);
-        } else if (feedback_reset_flush &&
-                   (((feedback_timer >> 4) & 1u) == 0u)) {
-            printf("CLEAN");
-        } else {
-            printf("+%u", feedback_score);
-        }
-    } else if (flush_streak != 0u) {
-        printf("FLUSH %u", flush_streak);
-    }
-    gotoxy(0u, 4u);
-    printf("        ");
-    if (game_mode == MODE_STORY) {
-        gotoxy(0u, 4u);
-        if (story_overtime) {
-            printf("OT S%u", (uint16_t)contract_streak);
-        } else {
-            printf(
-                "%u J%u-5",
-                (uint16_t)(story_shift_index + 1u),
-                (uint16_t)(story_jobs_completed + 1u)
-            );
-        }
-    } else {
-        gotoxy(1u, 4u);
-        printf(
-            "L%u C%u",
-            (uint16_t)level,
-            (uint16_t)contracts_completed
-        );
-    }
+    hud_state.score = score;
+    hud_state.feedback_score = feedback_score;
+    hud_state.feedback_kind = (uint8_t)feedback_kind;
+    hud_state.feedback_phase = (uint8_t)(feedback_timer >> 4);
+    hud_state.flush_streak = flush_streak;
+    hud_state.contract_streak = contract_streak;
+    hud_state.shift_index = story_shift_index;
+    hud_state.jobs_completed = story_jobs_completed;
+    hud_state.level = (uint8_t)(rules_level(pieces_landed) + 1u);
+    hud_state.contracts_completed = contracts_completed;
+    hud_state.tutorial_lesson = tutorial_lesson;
+    hud_state.feedback_active = (feedback_timer != 0u);
+    hud_state.feedback_reset_flush = feedback_reset_flush;
+    hud_state.story_mode = (game_mode == MODE_STORY);
+    hud_state.overtime = story_overtime;
+    hud_state.tutorial = tutorial_active;
+    hud_state.tutorial_ready = tutorial_ready_to_fire;
+    hud_state.tutorial_retry = (tutorial_retry_timer != 0u);
+    hud_state.tutorial_moved = tutorial_moved;
+    hud_state.tutorial_rotated = tutorial_rotated;
+    story_draw_hud(&hud_state);
     set_palette_region(0u, 0u, 8u, 5u, BKG_PALETTE_UI);
 }
 
@@ -642,9 +629,8 @@ static bool game_state_can_pause(GameState state) {
 static void pause_game(void) {
     paused_game_state = game_state;
     game_state = GAME_PAUSED;
-    gotoxy(1u, 4u);
-    printf("PAUSED ");
-    set_palette_region(0u, 4u, 8u, 1u, BKG_PALETTE_UI);
+    story_draw_pause_hud();
+    set_palette_region(0u, 0u, 8u, 5u, BKG_PALETTE_UI);
 }
 
 static void resume_game(void) {
@@ -836,6 +822,7 @@ static void draw_title_sprites(void) {
 static void show_title_screen(void) {
     DISPLAY_OFF;
     story_campaign_active = false;
+    tutorial_active = false;
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
     load_color_palettes();
 
@@ -1035,6 +1022,7 @@ static void start_game(GameMode selected_mode, bool start_overtime) {
     story_jobs_completed = 0u;
     story_overtime = start_overtime;
     story_campaign_active = (selected_mode == MODE_STORY);
+    tutorial_active = false;
     start_clean_playfield();
 }
 
@@ -1042,6 +1030,7 @@ static void start_next_story_shift(void) {
     story_jobs_completed = 0u;
     contract_streak = 0u;
     story_overtime = false;
+    tutorial_active = false;
     start_clean_playfield();
 }
 
@@ -1049,6 +1038,7 @@ static void start_story_overtime(void) {
     story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
     story_jobs_completed = 0u;
     story_overtime = true;
+    tutorial_active = false;
     start_clean_playfield();
 }
 
@@ -1090,6 +1080,89 @@ static void show_story_menu(void) {
     SHOW_BKG;
     HIDE_SPRITES;
     DISPLAY_ON;
+}
+
+static void show_tutorial_page(uint8_t page) {
+    tutorial_active = false;
+    tutorial_page = page;
+    active_visible = false;
+    bubble_visible = false;
+    prepare_story_screen();
+    story_draw_tutorial_page(page);
+
+    game_state = GAME_TUTORIAL_PAGE;
+    SHOW_BKG;
+    HIDE_SPRITES;
+    DISPLAY_ON;
+}
+
+static void finish_tutorial(void) {
+    campaign_mark_tutorial_completed(&campaign_progress);
+    save_campaign_progress();
+    tutorial_active = false;
+    story_shift_index = 0u;
+    story_campaign_active = false;
+    show_story_briefing();
+}
+
+static void configure_tutorial_lesson(void) {
+    bubble_visible = false;
+    route_length = 0u;
+    route_connected = false;
+    route_has_impact = false;
+    route_endpoint_matches = 0u;
+    route_should_pop = false;
+    route_flash_hidden = false;
+    feedback_kind = FEEDBACK_NONE;
+    feedback_timer = 0u;
+    flush_streak = 0u;
+    tutorial_retry_timer = 0u;
+    tutorial_moved = false;
+    tutorial_rotated = false;
+    tutorial_ready_to_fire = false;
+    contract_initialized = true;
+    next_piece_visible = false;
+    story_setup_tutorial_lesson(
+        &board,
+        tutorial_lesson,
+        &tutorial_setup
+    );
+    contract_inlet_row = tutorial_setup.inlet_row;
+    contract_outlet_row = tutorial_setup.outlet_row;
+    fish_row = tutorial_setup.fish_row;
+    active_column = tutorial_setup.active_column;
+    active_piece = tutorial_setup.active_piece;
+    active_pixel_y = tutorial_setup.active_pixel_y;
+    active_visible = tutorial_setup.active_visible;
+    active_fall_counter = 0u;
+    active_lock_counter = 0u;
+
+    fish_action_timer = 8u;
+    draw_board();
+    draw_contract();
+    draw_next_piece();
+    draw_score();
+    game_state = GAME_PLAYING;
+}
+
+static void start_tutorial_lesson(uint8_t lesson) {
+    tutorial_lesson = lesson;
+    tutorial_active = true;
+    game_mode = MODE_STORY;
+    story_shift_index = 0u;
+    story_overtime = false;
+    score = 0L;
+    contracts_completed = 0u;
+    contract_streak = 0u;
+    best_contract_streak = 0u;
+    longest_route = 0u;
+    story_jobs_completed = 0u;
+    start_clean_playfield();
+    configure_tutorial_lesson();
+}
+
+static void finish_tutorial_lesson(void) {
+    show_tutorial_page((uint8_t)(tutorial_lesson + 1u));
 }
 
 static void show_story_briefing(void) {
@@ -1193,31 +1266,12 @@ static void enter_game_over(void) {
     }
 
     prepare_high_score_screen();
-
-    gotoxy(5u, 1u);
-    printf("GAME OVER");
-    gotoxy(4u, 3u);
-    printf("SCORE ");
-    print_score_value();
-    gotoxy(2u, 4u);
-    printf("CONTRACTS %u", (uint16_t)contracts_completed);
-    gotoxy(5u, 6u);
-    printf("TOP SCORES");
-    story_draw_high_score_rows(
+    story_draw_arcade_results(
         &high_scores,
-        8u,
-        last_high_score_rank
+        last_high_score_rank,
+        score,
+        contracts_completed
     );
-
-    if (last_high_score_rank == 0u) {
-        gotoxy(3u, 14u);
-        printf("NEW TOP SCORE");
-    } else if (last_high_score_rank != HIGH_SCORE_NO_RANK) {
-        gotoxy(5u, 14u);
-        printf("NEW TOP 5");
-    }
-    gotoxy(3u, 16u);
-    printf("START TO TITLE");
     SHOW_BKG;
     HIDE_SPRITES;
     DISPLAY_ON;
@@ -1232,6 +1286,28 @@ static bool can_move_active_to(uint8_t column) {
 }
 
 static void land_active_piece(void) {
+    if (tutorial_active && (tutorial_lesson == 0u)) {
+        if (!board_place(&board, active_column, active_piece)) {
+            configure_tutorial_lesson();
+            tutorial_retry_timer = TUTORIAL_RETRY_FRAMES;
+            draw_score();
+            return;
+        }
+
+        draw_board();
+        if ((active_column == 2u) &&
+            (active_piece == PIECE_HORIZONTAL)) {
+            active_visible = false;
+            tutorial_ready_to_fire = true;
+            draw_score();
+        } else {
+            configure_tutorial_lesson();
+            tutorial_retry_timer = TUTORIAL_RETRY_FRAMES;
+            draw_score();
+        }
+        return;
+    }
+
     if (!board_place(&board, active_column, active_piece)) {
         enter_game_over();
         return;
@@ -1283,27 +1359,42 @@ static void update_feedback(void) {
         feedback_kind = FEEDBACK_NONE;
         feedback_reset_flush = false;
         draw_score();
-    } else if ((feedback_kind == FEEDBACK_SCORE) &&
-               feedback_reset_flush &&
-               (old_phase != (uint8_t)(feedback_timer >> 4))) {
+    } else if (old_phase != (uint8_t)(feedback_timer >> 4)) {
         draw_score();
     }
 }
 
 static void update_active_controls(uint8_t pressed) {
+    if (tutorial_active &&
+        ((tutorial_lesson != 0u) || tutorial_ready_to_fire)) {
+        return;
+    }
+
     if ((pressed & J_LEFT) && (active_column > 0u) &&
         can_move_active_to((uint8_t)(active_column - 1u))) {
         --active_column;
         active_lock_counter = 0u;
+        if (tutorial_active) {
+            tutorial_moved = true;
+            draw_score();
+        }
     }
     if ((pressed & J_RIGHT) && (active_column + 1u < BOARD_WIDTH) &&
         can_move_active_to((uint8_t)(active_column + 1u))) {
         ++active_column;
         active_lock_counter = 0u;
+        if (tutorial_active) {
+            tutorial_moved = true;
+            draw_score();
+        }
     }
     if (pressed & J_B) {
         active_piece = board_rotate_piece(active_piece);
         active_lock_counter = 0u;
+        if (tutorial_active) {
+            tutorial_rotated = true;
+            draw_score();
+        }
     }
 }
 
@@ -1312,11 +1403,29 @@ static void update_active_fall(void) {
     uint8_t fall_speed;
     uint8_t level_bonus;
 
+    if (tutorial_active) {
+        if ((tutorial_lesson != 0u) || tutorial_ready_to_fire) {
+            return;
+        }
+        if (tutorial_retry_timer != 0u) {
+            --tutorial_retry_timer;
+            if (tutorial_retry_timer == 0u) {
+                draw_score();
+            }
+            return;
+        }
+        if (!tutorial_moved || !tutorial_rotated) {
+            return;
+        }
+    }
+
     destination_y = landing_pixel_y(active_column);
     if (active_pixel_y < destination_y) {
         active_lock_counter = 0u;
         level_bonus = 0u;
-        if (game_mode == MODE_STORY) {
+        if (tutorial_active) {
+            level_bonus = 5u;
+        } else if (game_mode == MODE_STORY) {
             level_bonus = story_level_bonus[story_shift_index];
             if (story_overtime) {
                 ++level_bonus;
@@ -1548,6 +1657,20 @@ static void resolve_route(void) {
     game_state = GAME_PLAYING;
 
     if (route_connected) {
+        if (tutorial_active) {
+            if (tutorial_lesson == 3u) {
+                board_clear_path_and_adjacent_junk(
+                    &board,
+                    route_path,
+                    route_length
+                );
+                board_compact(&board);
+                draw_board();
+            }
+            finish_tutorial_lesson();
+            return;
+        }
+
         completed_contract = (route_endpoint_matches == 2u);
         route_score = rules_chain_score(
             route_length,
@@ -1611,8 +1734,10 @@ static void resolve_route(void) {
             start_new_contract();
         }
         if (!completed_shift) {
-            if ((game_mode == MODE_STORY) && completed_contract) {
-                start_contract_feedback(streak_bonus);
+            if (completed_contract) {
+                start_contract_feedback(
+                    (uint16_t)(route_score + streak_bonus)
+                );
             } else {
                 start_score_feedback(route_score, reset_flush);
             }
@@ -1626,6 +1751,11 @@ static void resolve_flush(void) {
     bubble_visible = false;
     route_flash_hidden = false;
     game_state = GAME_PLAYING;
+
+    if (tutorial_active) {
+        finish_tutorial_lesson();
+        return;
+    }
 
     board_clear_path(&board, route_path, route_length);
     if (route_has_impact) {
@@ -1750,7 +1880,9 @@ static void update_playing(void) {
         fish_action_timer = 8u;
     }
 
-    if (pressed & J_A) {
+    if ((pressed & J_A) &&
+        (!tutorial_active || (tutorial_lesson != 0u) ||
+         tutorial_ready_to_fire)) {
         begin_route_animation();
         update_active_fall();
         return;
@@ -1874,7 +2006,8 @@ void main(void) {
         } else if ((pressed & J_START) && (game_state == GAME_PAUSED)) {
             resume_game();
         }
-        if ((pressed & J_SELECT) && game_state_can_pause(game_state)) {
+        if ((pressed & J_SELECT) && game_state_can_pause(game_state) &&
+            !tutorial_active) {
             toggle_next_piece();
         }
 
@@ -1934,7 +2067,11 @@ void main(void) {
                     story_shift_index = 0u;
                     story_jobs_completed = 0u;
                     story_campaign_active = false;
-                    show_story_briefing();
+                    if (campaign_progress.tutorial_completed) {
+                        show_story_briefing();
+                    } else {
+                        show_tutorial_page(0u);
+                    }
                 } else if ((pressed & J_START) &&
                            campaign_has_continue(&campaign_progress)) {
                     story_shift_index = campaign_progress.unlocked_shift;
@@ -1945,6 +2082,17 @@ void main(void) {
                            campaign_progress.completed) {
                     story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
                     start_game(MODE_STORY, true);
+                }
+                break;
+            case GAME_TUTORIAL_PAGE:
+                if (pressed & J_B) {
+                    finish_tutorial();
+                } else if (pressed & (J_A | J_START)) {
+                    if (tutorial_page >= TUTORIAL_LESSON_COUNT) {
+                        finish_tutorial();
+                    } else {
+                        start_tutorial_lesson(tutorial_page);
+                    }
                 }
                 break;
             case GAME_STORY_BRIEFING:

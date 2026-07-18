@@ -17,6 +17,12 @@ The title screen offers two modes:
   fifth restores the reef and permanently unlocks Overtime. Continue restarts
   the latest unlocked shift on a clean board rather than restoring a run in
   progress. Select starts Overtime after the campaign has been completed.
+- A fresh Story save begins with a four-part, playable Training Dive. It uses
+  deterministic boards to teach moving and rotating a pipe, firing through a
+  left-to-right route, matching both contract markers, recognizing a failed
+  flush, and clearing adjacent junk. B skips training; after it has been
+  completed or skipped, its checksummed save flag prevents it from interrupting
+  later New Games. Existing saves with unlocked shifts remain compatible.
 - Each Story shift has its own Game Boy Color palette, junk frequency, and
   starting pressure. The original monochrome rendering is retained on DMG
   hardware. Exact jobs build a contract streak worth 100, 200, 300, and so on,
@@ -45,7 +51,8 @@ The title screen offers two modes:
 - Select toggles the NEXT preview during a run without changing the board. On
   the title screen, Select opens the complete saved top-five leaderboard.
 - Start pauses and resumes every active gameplay state, including bubble and
-  route-clear animations. The saved top score is displayed on the title.
+  route-clear animations. The pause HUD doubles as a compact control reminder.
+  The saved top score is displayed on the title.
 - Each round marks a random inlet in one of the lower five rows with a short
   pipe at the left edge and a different outlet in the lower five rows with a
   two-pipe run that continues off the right edge. The top row stays clear of
@@ -66,6 +73,9 @@ The title screen offers two modes:
   150, 300, then 500 points each. The live score can fall as low as -1000;
   `FLUSH n` remains visible in the HUD. A miss neither advances nor resets
   this streak.
+- Temporary HUD messages distinguish `ROUTE`, `JOB DONE`, and `BAD PIPE`
+  outcomes before showing their score or penalty, making the board reaction
+  explicit without slowing play.
 - Every valid left-to-right connection flashes, scores, clears its pipe path
   plus any orthogonally adjacent junk, and resets the flush streak. Completing
   both marked endpoints instead clears the entire settled board and rolls new
@@ -124,8 +134,10 @@ source image changes.
   difficulty.
 - `src/scores.c`: top-five ranking plus versioned, checksummed save-data
   encoding and validation.
-- `src/campaign.c`: independent, versioned Story checkpoint save data.
-- `src/story_content.c`: banked Story text and the five GBC color schemes.
+- `src/campaign.c`: independent, versioned Story checkpoint and training save
+  data, banked to preserve fixed-ROM space.
+- `src/story_content.c`: banked Story and tutorial text, guided-board setup,
+  HUD presentation, and the five GBC color schemes.
 - `src/main.c`: hardware setup, rendering, controls, falling-piece timing,
   bubble animation, scoring, and screen states.
 - `tests/`: regression tests for board behavior, gameplay rules, score saves,

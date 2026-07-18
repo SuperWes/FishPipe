@@ -69,6 +69,208 @@ static void story_print_score(int32_t score) {
     }
 }
 
+static void story_clear_hud(void) {
+    uint8_t row;
+
+    for (row = 1u; row < 5u; ++row) {
+        gotoxy(0u, row);
+        printf("        ");
+    }
+}
+
+static void story_draw_tutorial_hud(const StoryHudState *hud) {
+    gotoxy(0u, 1u);
+    printf("TRAIN %u", (uint16_t)(hud->tutorial_lesson + 1u));
+
+    if (hud->tutorial_lesson == 0u) {
+        if (hud->tutorial_retry) {
+            gotoxy(0u, 2u); printf("TRY AGAIN");
+            gotoxy(0u, 3u); printf("MOVE R");
+            gotoxy(0u, 4u); printf("B ROTATE");
+        } else if (hud->tutorial_ready) {
+            gotoxy(1u, 2u); printf("A FIRE");
+            gotoxy(0u, 3u); printf("FLOW L-R");
+        } else {
+            gotoxy(0u, 2u);
+            printf(hud->tutorial_moved ? "MOVE OK" : "MOVE R");
+            gotoxy(0u, 3u);
+            printf(hud->tutorial_rotated ? "TURN OK" : "B ROTATE");
+            gotoxy(0u, 4u); printf("FILL GAP");
+        }
+    } else if (hud->tutorial_lesson == 1u) {
+        gotoxy(0u, 2u); printf("UP FISH");
+        gotoxy(1u, 3u); printf("A FIRE");
+        gotoxy(0u, 4u); printf("2 MARKS");
+    } else if (hud->tutorial_lesson == 2u) {
+        gotoxy(1u, 2u); printf("A FIRE");
+        gotoxy(0u, 3u); printf("BAD PIPE");
+        gotoxy(1u, 4u); printf("COSTS");
+    } else {
+        gotoxy(1u, 2u); printf("A FIRE");
+        gotoxy(0u, 3u); printf("JUNK BY");
+        gotoxy(0u, 4u); printf("THE FLOW");
+    }
+}
+
+void story_draw_hud(const StoryHudState *hud) BANKED {
+    story_clear_hud();
+    if (hud->tutorial) {
+        story_draw_tutorial_hud(hud);
+        return;
+    }
+
+    gotoxy(1u, 1u);
+    printf("SCORE");
+    gotoxy(1u, 2u);
+    story_print_score(hud->score);
+
+    if (hud->feedback_active) {
+        if (hud->feedback_kind == STORY_FEEDBACK_FLUSH) {
+            gotoxy(0u, 3u);
+            if ((hud->feedback_phase & 1u) != 0u) {
+                printf("BAD PIPE");
+            } else {
+                printf("-%u", hud->feedback_score);
+            }
+        } else if (hud->feedback_kind == STORY_FEEDBACK_CONTRACT) {
+            gotoxy(0u, 3u);
+            if ((hud->feedback_phase & 1u) != 0u) {
+                printf("JOB DONE");
+            } else {
+                printf("+%u", hud->feedback_score);
+            }
+        } else {
+            gotoxy(1u, 3u);
+            if ((hud->feedback_phase & 1u) != 0u) {
+                printf(hud->feedback_reset_flush ? "CLEAN" : "ROUTE");
+            } else {
+                printf("+%u", hud->feedback_score);
+            }
+        }
+    } else if (hud->flush_streak != 0u) {
+        gotoxy(0u, 3u);
+        printf("FLUSH %u", (uint16_t)hud->flush_streak);
+    }
+
+    if (hud->story_mode) {
+        gotoxy(0u, 4u);
+        if (hud->overtime) {
+            printf("OT S%u", (uint16_t)hud->contract_streak);
+        } else {
+            printf(
+                "%u J%u-5",
+                (uint16_t)(hud->shift_index + 1u),
+                (uint16_t)(hud->jobs_completed + 1u)
+            );
+        }
+    } else {
+        gotoxy(1u, 4u);
+        printf(
+            "L%u C%u",
+            (uint16_t)hud->level,
+            (uint16_t)hud->contracts_completed
+        );
+    }
+}
+
+void story_draw_pause_hud(void) BANKED {
+    story_clear_hud();
+    gotoxy(1u, 1u); printf("PAUSED");
+    gotoxy(0u, 2u); printf("LR PIPE");
+    gotoxy(0u, 3u); printf("UD FISH");
+    gotoxy(0u, 4u); printf("B ROT A");
+}
+
+void story_draw_tutorial_page(uint8_t page) BANKED {
+    gotoxy(3u, 1u);
+    if (page == 0u) {
+        printf("TRAINING DIVE");
+        gotoxy(2u, 4u); printf("PIPES CARRY WATER");
+        gotoxy(3u, 5u); printf("LEFT TO RIGHT");
+        gotoxy(2u, 8u); printf("MOVE THE PIPES");
+        gotoxy(2u, 9u); printf("GUIDE THE FISH");
+        gotoxy(2u, 13u); printf("START TRAINING");
+    } else if (page == 1u) {
+        printf("ROUTE CLEARED");
+        gotoxy(2u, 4u); printf("ANY FLOW FROM LEFT");
+        gotoxy(3u, 5u); printf("TO RIGHT SCORES");
+        gotoxy(2u, 8u); printf("LONGER ROUTES PAY");
+        gotoxy(3u, 13u); printf("START: JOBS");
+    } else if (page == 2u) {
+        printf("JOB COMPLETE");
+        gotoxy(2u, 4u); printf("MATCH BOTH MARKERS");
+        gotoxy(2u, 6u); printf("THE WHOLE BOARD");
+        gotoxy(5u, 7u); printf("CLEARS");
+        gotoxy(1u, 13u); printf("START: BAD ROUTES");
+    } else if (page == 3u) {
+        gotoxy(5u, 1u); printf("BAD FLUSH");
+        gotoxy(2u, 4u); printf("WRONG PIPE EXITS");
+        gotoxy(4u, 5u); printf("COST POINTS");
+        gotoxy(2u, 7u); printf("REPEATED FLUSHES");
+        gotoxy(4u, 8u); printf("COST MORE");
+        gotoxy(3u, 13u); printf("START: JUNK");
+    } else {
+        gotoxy(3u, 1u); printf("JUNK CLEARED");
+        gotoxy(2u, 4u); printf("JUNK BESIDE FLOW");
+        gotoxy(3u, 5u); printf("BREAKS APART");
+        gotoxy(3u, 8u); printf("MISSES ARE SAFE");
+        gotoxy(1u, 12u); printf("TRAINING COMPLETE");
+        gotoxy(3u, 14u); printf("START: CORAL");
+    }
+    gotoxy(6u, 16u); printf("B SKIP");
+}
+
+void story_setup_tutorial_lesson(
+    Board *board,
+    uint8_t lesson,
+    TutorialLessonSetup *setup
+) BANKED {
+    uint8_t column;
+
+    board_reset(board);
+    setup->active_column = 1u;
+    setup->active_piece = PIECE_HORIZONTAL;
+    setup->active_pixel_y = 0u;
+    setup->active_visible = false;
+
+    if (lesson == 0u) {
+        setup->inlet_row = 0u;
+        setup->outlet_row = 0u;
+        setup->fish_row = 0u;
+        board->cells[0u][0u] = PIECE_HORIZONTAL;
+        board->cells[0u][1u] = PIECE_HORIZONTAL;
+        board->cells[0u][3u] = PIECE_HORIZONTAL;
+        setup->active_piece = PIECE_VERTICAL;
+        setup->active_pixel_y = 48u;
+        setup->active_visible = true;
+    } else if (lesson == 1u) {
+        setup->inlet_row = 1u;
+        setup->outlet_row = 3u;
+        setup->fish_row = 0u;
+        board->cells[1u][0u] = PIECE_UP_LEFT;
+        board->cells[2u][0u] = PIECE_VERTICAL;
+        board->cells[3u][0u] = PIECE_DOWN_RIGHT;
+        for (column = 1u; column < BOARD_WIDTH; ++column) {
+            board->cells[3u][column] = PIECE_HORIZONTAL;
+        }
+    } else if (lesson == 2u) {
+        setup->inlet_row = 0u;
+        setup->outlet_row = 4u;
+        setup->fish_row = 2u;
+        board->cells[2u][0u] = PIECE_HORIZONTAL;
+        board->cells[2u][1u] = PIECE_VERTICAL;
+    } else {
+        setup->inlet_row = 0u;
+        setup->outlet_row = 4u;
+        setup->fish_row = 2u;
+        for (column = 0u; column < BOARD_WIDTH; ++column) {
+            board->cells[2u][column] = PIECE_HORIZONTAL;
+        }
+        board->cells[1u][1u] = PIECE_JUNK;
+        board->cells[0u][3u] = PIECE_JUNK;
+    }
+}
+
 void story_load_gameplay_colors(uint8_t shift) BANKED {
     const StoryColorScheme *scheme;
 
@@ -242,4 +444,24 @@ void story_draw_high_score_rows(
             printf("C%u", (uint16_t)table->entries[index].contracts);
         }
     }
+}
+
+void story_draw_arcade_results(
+    const HighScoreTable *table,
+    uint8_t marked_rank,
+    int32_t score,
+    uint8_t contracts
+) BANKED {
+    gotoxy(5u, 1u); printf("GAME OVER");
+    gotoxy(4u, 3u); printf("SCORE "); story_print_score(score);
+    gotoxy(2u, 4u); printf("CONTRACTS %u", (uint16_t)contracts);
+    gotoxy(5u, 6u); printf("TOP SCORES");
+    story_draw_high_score_rows(table, 8u, marked_rank);
+
+    if (marked_rank == 0u) {
+        gotoxy(3u, 14u); printf("NEW TOP SCORE");
+    } else if (marked_rank != HIGH_SCORE_NO_RANK) {
+        gotoxy(5u, 14u); printf("NEW TOP 5");
+    }
+    gotoxy(3u, 16u); printf("START TO TITLE");
 }

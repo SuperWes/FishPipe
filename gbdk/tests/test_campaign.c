@@ -10,7 +10,12 @@ static void test_progression(void) {
     campaign_reset(&progress);
     assert(progress.unlocked_shift == 0u);
     assert(!progress.completed);
+    assert(!progress.tutorial_completed);
     assert(!campaign_has_continue(&progress));
+
+    assert(campaign_mark_tutorial_completed(&progress));
+    assert(progress.tutorial_completed);
+    assert(!campaign_mark_tutorial_completed(&progress));
 
     assert(campaign_unlock_shift(&progress, 1u));
     assert(progress.unlocked_shift == 1u);
@@ -36,12 +41,22 @@ static void test_save_round_trip(void) {
     assert(campaign_decode(&decoded, save_data));
     assert(decoded.unlocked_shift == 3u);
     assert(!decoded.completed);
+    assert(decoded.tutorial_completed);
 
     campaign_mark_completed(&progress);
     campaign_encode(&progress, save_data);
     assert(campaign_decode(&decoded, save_data));
     assert(decoded.unlocked_shift == 4u);
     assert(decoded.completed);
+    assert(decoded.tutorial_completed);
+
+    campaign_reset(&progress);
+    campaign_mark_tutorial_completed(&progress);
+    campaign_encode(&progress, save_data);
+    assert(campaign_decode(&decoded, save_data));
+    assert(decoded.unlocked_shift == 0u);
+    assert(!decoded.completed);
+    assert(decoded.tutorial_completed);
 }
 
 static void test_invalid_save(void) {
@@ -58,7 +73,7 @@ static void test_invalid_save(void) {
 
     campaign_reset(&progress);
     campaign_encode(&progress, save_data);
-    save_data[6] = 2u;
+    save_data[6] = 4u;
     assert(!campaign_decode(&progress, save_data));
 
     campaign_reset(&progress);
