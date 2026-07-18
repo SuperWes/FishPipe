@@ -99,6 +99,9 @@
 #define TITLE_SEAWEED_CENTER_Y (15u * 8u)
 #define JUNK_ELIGIBLE_ROLL_SIDES 17u
 #define JUNK_ELIGIBLE_ROLL_WINS 3u
+#define JUNK_VARIANT 1u
+#define JUNK_BACKGROUND_MAP_WIDTH (junk_bg_WIDTH / junk_bg_TILE_W)
+#define JUNK_VARIANT_TILE_X (JUNK_VARIANT * 2u)
 #define FISH_MOUTH_PIXEL_X 30u
 #define OFFSCREEN_RIGHT_PIXEL_X ((SCREEN_TILE_WIDTH * 8u) + 8u)
 #define SRAM_START_ADDRESS 0xa000u
@@ -408,12 +411,19 @@ static void draw_pipe_background_piece(
 }
 
 static void draw_junk_background_piece(uint8_t tile_x, uint8_t tile_y) {
-    uint8_t index;
+    uint8_t sub_y;
 
-    for (index = 0u; index < 4u; ++index) {
-        decoration_tilemap[index] = (uint8_t)(
-            junk_bg_map[index] + JUNK_BACKGROUND_TILE_BASE
-        );
+    for (sub_y = 0u; sub_y < 2u; ++sub_y) {
+        uint8_t sub_x;
+
+        for (sub_x = 0u; sub_x < 2u; ++sub_x) {
+            decoration_tilemap[(sub_y * 2u) + sub_x] = (uint8_t)(
+                junk_bg_map[
+                    (sub_y * JUNK_BACKGROUND_MAP_WIDTH) +
+                    JUNK_VARIANT_TILE_X + sub_x
+                ] + JUNK_BACKGROUND_TILE_BASE
+            );
+        }
     }
     set_bkg_tiles(tile_x, tile_y, 2u, 2u, decoration_tilemap);
     set_palette_region(tile_x, tile_y, 2u, 2u, BKG_PALETTE_JUNK);
@@ -713,7 +723,10 @@ static void build_board_tilemap(uint8_t *tilemap) {
                             destination_x + sub_x
                         );
                         if (piece == PIECE_JUNK) {
-                            source_tile = junk_bg_map[(sub_y * 2u) + sub_x];
+                            source_tile = junk_bg_map[
+                                (sub_y * JUNK_BACKGROUND_MAP_WIDTH) +
+                                JUNK_VARIANT_TILE_X + sub_x
+                            ];
                             tilemap[destination_index] = (uint8_t)(
                                 source_tile + JUNK_BACKGROUND_TILE_BASE
                             );
@@ -760,10 +773,10 @@ static void remap_opaque_junk_tiles(
     const uint8_t *source_tiles,
     uint8_t tile_count
 ) {
-    uint8_t byte_count;
-    uint8_t index;
+    uint16_t byte_count;
+    uint16_t index;
 
-    byte_count = (uint8_t)(tile_count * 16u);
+    byte_count = (uint16_t)tile_count * 16u;
     for (index = 0u; index < byte_count; index += 2u) {
         uint8_t low_plane;
         uint8_t high_plane;
@@ -1782,7 +1795,7 @@ static void draw_game_sprites(void) {
         active_center_y = (uint8_t)(active_pixel_y + 8u);
         if (active_piece == PIECE_JUNK) {
             move_metasprite_ex(
-                junk_sprite_metasprites[0],
+                junk_sprite_metasprites[JUNK_VARIANT],
                 JUNK_SPRITE_TILE_BASE,
                 SPRITE_PALETTE_JUNK,
                 ACTIVE_PIPE_OAM_BASE,
