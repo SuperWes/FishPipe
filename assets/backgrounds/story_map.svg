@@ -1,116 +1,153 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="112" viewBox="0 0 160 112" shape-rendering="crispEdges">
   <rect width="160" height="112" fill="#e0f8d0"/>
 
-  <!-- Quiet water texture and bubbles. -->
+  <!-- Bubbles, distant weeds, and rocks keep the water from feeling empty. -->
   <g fill="#88c070">
-    <rect x="8" y="17" width="2" height="2"/><rect x="10" y="15" width="2" height="2"/>
-    <rect x="52" y="8" width="2" height="2"/><rect x="54" y="6" width="2" height="2"/>
-    <rect x="98" y="10" width="4" height="2"/><rect x="100" y="8" width="2" height="2"/>
-    <rect x="148" y="38" width="2" height="2"/><rect x="150" y="34" width="2" height="2"/>
-    <rect x="62" y="43" width="2" height="2"/><rect x="64" y="39" width="2" height="2"/>
-    <rect x="91" y="73" width="2" height="2"/><rect x="93" y="69" width="2" height="2"/>
-    <rect x="145" y="91" width="4" height="2"/><rect x="147" y="87" width="2" height="2"/>
-    <rect x="53" y="98" width="2" height="2"/><rect x="55" y="94" width="2" height="2"/>
-    <rect x="106" y="101" width="7" height="2"/><rect x="108" y="98" width="3" height="2"/>
+    <path d="M5 13h2v-2h3v2h2v3h-2v2H7v-2H5zm2 0v3h3v-3z"/>
+    <path d="M73 9h2V7h3v2h2v3h-2v2h-3v-2h-2zm2 0v3h3V9z"/>
+    <path d="M99 35h2v-2h3v2h2v3h-2v2h-3v-2h-2zm2 0v3h3v-3z"/>
+    <path d="M148 39h2v-2h3v2h2v3h-2v2h-3v-2h-2zm2 0v3h3v-3z"/>
+    <path d="M62 75h2v-2h3v2h2v3h-2v2h-3v-2h-2zm2 0v3h3v-3z"/>
+    <path d="M144 90h2v-2h3v2h2v3h-2v2h-3v-2h-2zm2 0v3h3v-3z"/>
+    <rect x="54" y="11" width="2" height="2"/><rect x="57" y="7" width="2" height="2"/>
+    <rect x="84" y="42" width="2" height="2"/><rect x="87" y="38" width="2" height="2"/>
+    <rect x="8" y="39" width="2" height="2"/><rect x="11" y="35" width="2" height="2"/>
+    <rect x="91" y="93" width="2" height="2"/><rect x="94" y="89" width="2" height="2"/>
+    <path d="M72 103h3v-2h6v2h3v2H72z"/>
+    <path d="M103 83h3v-2h5v2h4v2h-12z"/>
   </g>
   <g fill="#346856">
-    <rect x="74" y="12" width="2" height="4"/><rect x="72" y="14" width="2" height="2"/><rect x="76" y="10" width="2" height="2"/>
-    <rect x="8" y="43" width="2" height="5"/><rect x="6" y="45" width="2" height="2"/><rect x="10" y="41" width="2" height="2"/>
-    <rect x="105" y="38" width="2" height="5"/><rect x="103" y="40" width="2" height="2"/><rect x="107" y="36" width="2" height="2"/>
-    <rect x="74" y="86" width="2" height="5"/><rect x="72" y="88" width="2" height="2"/><rect x="76" y="84" width="2" height="2"/>
-    <rect x="130" y="101" width="2" height="4"/><rect x="128" y="103" width="2" height="2"/><rect x="132" y="99" width="2" height="2"/>
+    <path d="M73 47h2v-4h2v-4h2v5h2v-3h2v6h-2v2h-8z"/>
+    <path d="M8 88h2v-5h2v3h2v-6h2v7h2v-3h2v6H8z"/>
+    <path d="M135 76h2v-4h2v-4h2v5h2v-3h2v7h-10z"/>
+    <path d="M87 18h3v-2h6v2h3v2H87z"/>
+    <path d="M54 93h3v-2h5v2h4v2H54z"/>
   </g>
 
-  <!-- The repaired-water conduit linking all five locations. -->
+  <!-- A chunky, highlighted conduit connects the five illustrated locations. -->
   <g>
-    <rect x="40" y="17" width="80" height="6" fill="#081820"/>
-    <rect x="40" y="18" width="80" height="4" fill="#346856"/>
-    <rect x="40" y="18" width="80" height="1" fill="#88c070"/>
-    <rect x="129" y="32" width="6" height="16" fill="#081820"/>
-    <rect x="130" y="32" width="4" height="16" fill="#346856"/>
-    <rect x="130" y="32" width="1" height="16" fill="#88c070"/>
-    <rect x="40" y="57" width="80" height="6" fill="#081820"/>
-    <rect x="40" y="58" width="80" height="4" fill="#346856"/>
-    <rect x="40" y="58" width="80" height="1" fill="#88c070"/>
-    <rect x="25" y="72" width="6" height="8" fill="#081820"/>
-    <rect x="26" y="72" width="4" height="8" fill="#346856"/>
-    <rect x="26" y="72" width="1" height="8" fill="#88c070"/>
+    <rect x="48" y="16" width="64" height="8" fill="#081820"/>
+    <rect x="48" y="18" width="64" height="4" fill="#346856"/>
+    <rect x="48" y="18" width="64" height="1" fill="#88c070"/>
+    <rect x="51" y="15" width="5" height="10" fill="#081820"/>
+    <rect x="52" y="17" width="3" height="6" fill="#346856"/>
+    <rect x="104" y="15" width="5" height="10" fill="#081820"/>
+    <rect x="105" y="17" width="3" height="6" fill="#346856"/>
+
+    <rect x="124" y="32" width="8" height="16" fill="#081820"/>
+    <rect x="126" y="32" width="4" height="16" fill="#346856"/>
+    <rect x="126" y="32" width="1" height="16" fill="#88c070"/>
+    <rect x="123" y="35" width="10" height="5" fill="#081820"/>
+    <rect x="125" y="36" width="6" height="3" fill="#346856"/>
+
+    <rect x="48" y="56" width="64" height="8" fill="#081820"/>
+    <rect x="48" y="58" width="64" height="4" fill="#346856"/>
+    <rect x="48" y="58" width="64" height="1" fill="#88c070"/>
+    <rect x="51" y="55" width="5" height="10" fill="#081820"/>
+    <rect x="52" y="57" width="3" height="6" fill="#346856"/>
+    <rect x="104" y="55" width="5" height="10" fill="#081820"/>
+    <rect x="105" y="57" width="3" height="6" fill="#346856"/>
+
+    <rect x="28" y="72" width="8" height="8" fill="#081820"/>
+    <rect x="30" y="72" width="4" height="8" fill="#346856"/>
+    <rect x="30" y="72" width="1" height="8" fill="#88c070"/>
   </g>
 
-  <!-- Coral Nursery. -->
+  <!-- Coral Nursery: branching coral, tube coral, starfish, and a rocky shelf. -->
   <g>
-    <path d="M16 27h3v-2h4v-2h4v2h5v-2h4v2h4v5H16z" fill="#081820"/>
-    <path d="M18 27h5v-2h4v2h6v-2h5v3H18z" fill="#88c070"/>
-    <rect x="27" y="13" width="4" height="14" fill="#081820"/>
-    <rect x="28" y="12" width="2" height="14" fill="#346856"/>
-    <rect x="21" y="16" width="4" height="11" fill="#081820"/>
+    <path d="M16 27h3v-2h4v-2h5v1h4v-2h5v2h5v-1h4v3h2v5H16z" fill="#081820"/>
+    <path d="M18 27h5v-2h5v1h5v-2h4v2h5v-1h4v4H18z" fill="#88c070"/>
+    <path d="M20 29h7v-2h5v2h6v-2h8v3H20z" fill="#346856"/>
+    <rect x="27" y="13" width="5" height="14" fill="#081820"/>
+    <rect x="29" y="12" width="2" height="14" fill="#346856"/>
+    <rect x="20" y="16" width="5" height="11" fill="#081820"/>
     <rect x="22" y="15" width="2" height="10" fill="#346856"/>
-    <rect x="34" y="17" width="4" height="10" fill="#081820"/>
-    <rect x="35" y="16" width="2" height="9" fill="#346856"/>
-    <rect x="24" y="19" width="5" height="3" fill="#081820"/>
-    <rect x="24" y="18" width="4" height="2" fill="#346856"/>
-    <rect x="30" y="17" width="6" height="3" fill="#081820"/>
-    <rect x="31" y="16" width="5" height="2" fill="#346856"/>
-    <rect x="20" y="13" width="6" height="3" fill="#081820"/>
-    <rect x="21" y="12" width="4" height="2" fill="#88c070"/>
-    <rect x="27" y="9" width="4" height="4" fill="#081820"/>
-    <rect x="28" y="9" width="2" height="3" fill="#88c070"/>
-    <rect x="34" y="13" width="4" height="4" fill="#081820"/>
-    <rect x="35" y="13" width="2" height="3" fill="#88c070"/>
+    <rect x="37" y="15" width="5" height="12" fill="#081820"/>
+    <rect x="39" y="14" width="2" height="11" fill="#346856"/>
+    <path d="M23 19h7v4h-3v-2h-4z" fill="#081820"/>
+    <path d="M30 16h9v4h-4v-2h-5z" fill="#081820"/>
+    <path d="M17 12h9v5h-4v-2h-5z" fill="#081820"/>
+    <rect x="19" y="11" width="5" height="3" fill="#88c070"/>
+    <rect x="28" y="9" width="5" height="4" fill="#081820"/>
+    <rect x="30" y="9" width="2" height="3" fill="#88c070"/>
+    <rect x="38" y="10" width="5" height="5" fill="#081820"/>
+    <rect x="40" y="10" width="2" height="4" fill="#88c070"/>
+    <path d="M33 21h3v-2h4v2h2v6h-3v-4h-3v4h-3z" fill="#081820"/>
+    <rect x="35" y="21" width="5" height="2" fill="#88c070"/>
+    <path d="M17 25h2v-2h2v2h2v2h-2v2h-2v-2h-2z" fill="#346856"/>
   </g>
 
-  <!-- Kelp Forest. -->
+  <!-- Kelp Forest: four layered fronds and a shell on a shared reef shelf. -->
   <g>
-    <path d="M120 27h5v-2h4v1h5v-2h4v2h6v5h-24z" fill="#081820"/>
-    <path d="M122 27h6v-1h5v1h5v-1h4v3h-20z" fill="#88c070"/>
-    <path d="M123 26h3v-5h2v-4h-2v-5h3v5h2v5h-2v4z" fill="#081820"/>
-    <path d="M124 25h1v-5h2v-3h-1v-4h2v4h2v4h-2v5h-4z" fill="#346856"/>
-    <path d="M131 26h3v-4h2v-4h-2v-6h3v6h2v5h-2v3z" fill="#081820"/>
-    <path d="M132 25h1v-4h2v-3h-1v-5h2v5h2v4h-2v4h-4z" fill="#346856"/>
-    <path d="M138 27h3v-5h-2v-4h2v-6h2v7h-1v4h1v4z" fill="#081820"/>
-    <path d="M139 26h1v-4h-1v-3h1v-6h2v6h-1v4h1v3z" fill="#88c070"/>
+    <path d="M112 27h4v-2h5v1h5v-2h5v2h5v-2h5v2h3v5h-32z" fill="#081820"/>
+    <path d="M114 27h6v-1h6v1h5v-1h5v1h6v2h-28z" fill="#88c070"/>
+    <path d="M115 30h8v-2h7v2h7v-2h5v2z" fill="#346856"/>
+    <path d="M115 26h4v-5h2v-4h-2v-6h4v6h2v5h-2v4z" fill="#081820"/>
+    <path d="M117 25h1v-5h2v-3h-1v-5h2v5h2v4h-2v5h-4z" fill="#346856"/>
+    <path d="M123 26h4v-4h2v-5h-2v-7h4v7h2v5h-2v4z" fill="#081820"/>
+    <path d="M125 25h1v-4h2v-4h-1v-6h2v6h2v4h-2v5h-4z" fill="#88c070"/>
+    <path d="M132 27h4v-6h-2v-4h2v-8h4v8h-2v5h2v5z" fill="#081820"/>
+    <path d="M134 26h1v-5h-1v-4h2v-7h2v7h-1v5h1v4z" fill="#346856"/>
+    <path d="M140 25h4v-5h-2v-4h2v-5h3v6h-2v4h1v5h-6z" fill="#081820"/>
+    <path d="M142 24h1v-4h-1v-3h2v-5h1v5h-1v4h1v3z" fill="#88c070"/>
+    <path d="M115 23h5v-3h4v5h-9z" fill="#081820"/>
+    <rect x="117" y="22" width="5" height="2" fill="#88c070"/>
   </g>
 
-  <!-- Deep Trench. -->
+  <!-- Deep Trench: layered stones around a dark, descending cave mouth. -->
   <g>
-    <path d="M16 64h2v-5h3v-4h4v-3h8v2h4v4h3v8h-3v4h-5v2h-9v-2h-4v-3h-3z" fill="#081820"/>
-    <path d="M18 63h2v-5h4v-3h10v2h3v3h2v5h-3v3h-5v2h-7v-2h-4v-3h-2z" fill="#346856"/>
-    <path d="M22 62h2v-3h3v-2h6v2h3v3h1v4h-3v2h-9v-2h-3z" fill="#081820"/>
-    <rect x="18" y="52" width="4" height="4" fill="#88c070"/>
-    <rect x="36" y="55" width="3" height="3" fill="#88c070"/>
-    <rect x="19" y="67" width="4" height="3" fill="#88c070"/>
+    <path d="M16 64h2v-7h3v-4h4v-3h4v-2h9v2h4v3h3v4h3v9h-3v4h-5v2H23v-2h-4v-3h-3z" fill="#081820"/>
+    <path d="M18 63h2v-6h4v-4h5v-2h9v2h4v4h3v8h-3v3h-5v2H25v-2h-4v-3h-3z" fill="#346856"/>
+    <path d="M22 62h2v-5h4v-3h10v2h4v4h2v6h-4v2H27v-2h-5z" fill="#081820"/>
+    <path d="M25 61h2v-3h4v-2h6v2h4v4h1v3h-4v2H29v-2h-4z" fill="#88c070"/>
+    <path d="M27 62h3v-3h8v3h2v4h-3v2h-7v-2h-3z" fill="#081820"/>
+    <rect x="18" y="51" width="6" height="5" fill="#081820"/>
+    <rect x="20" y="50" width="3" height="4" fill="#88c070"/>
+    <rect x="40" y="53" width="6" height="5" fill="#081820"/>
+    <rect x="42" y="52" width="3" height="4" fill="#88c070"/>
+    <rect x="18" y="67" width="6" height="3" fill="#88c070"/>
   </g>
 
-  <!-- Old Reef ruins. -->
+  <!-- Old Reef: a broken arch, carved columns, rubble, and sea growth. -->
   <g>
-    <rect x="120" y="69" width="24" height="3" fill="#081820"/>
-    <rect x="122" y="67" width="20" height="3" fill="#346856"/>
-    <rect x="121" y="54" width="5" height="15" fill="#081820"/>
-    <rect x="122" y="55" width="3" height="12" fill="#88c070"/>
-    <rect x="138" y="54" width="5" height="15" fill="#081820"/>
-    <rect x="139" y="55" width="3" height="12" fill="#88c070"/>
-    <path d="M121 55v-4h3v-2h16v2h3v5h-5v-2h-3v-2h-6v2h-3v2z" fill="#081820"/>
-    <path d="M123 53v-2h3v-1h12v2h3v2h-3v-1h-3v-2h-6v2h-3v1z" fill="#346856"/>
-    <rect x="127" y="64" width="10" height="3" fill="#081820"/>
-    <rect x="129" y="62" width="6" height="3" fill="#346856"/>
+    <path d="M112 68h4v-2h6v1h6v-2h6v2h6v-2h4v2h4v5h-36z" fill="#081820"/>
+    <path d="M114 68h7v-1h7v1h6v-1h6v1h6v2h-32z" fill="#88c070"/>
+    <path d="M116 71h9v-2h7v2h8v-2h6v2z" fill="#346856"/>
+    <rect x="115" y="54" width="7" height="15" fill="#081820"/>
+    <rect x="117" y="55" width="3" height="12" fill="#88c070"/>
+    <rect x="138" y="54" width="7" height="15" fill="#081820"/>
+    <rect x="140" y="55" width="3" height="12" fill="#88c070"/>
+    <rect x="114" y="52" width="9" height="4" fill="#081820"/>
+    <rect x="137" y="52" width="9" height="4" fill="#081820"/>
+    <path d="M117 54v-3h3v-2h4v-2h13v2h4v3h3v4h-6v-3h-3v-2h-9v2h-3v3z" fill="#081820"/>
+    <path d="M120 52v-2h4v-2h11v2h4v2h2v2h-3v-2h-3v-2h-9v2h-3v2h-3z" fill="#346856"/>
+    <rect x="123" y="64" width="15" height="4" fill="#081820"/>
+    <rect x="126" y="62" width="9" height="4" fill="#346856"/>
+    <path d="M113 65h2v-5h2v3h2v-6h2v8z" fill="#346856"/>
+    <path d="M143 65h2v-5h2v3h1v3h-5z" fill="#346856"/>
   </g>
 
-  <!-- Heart Pump. -->
+  <!-- Heart Pump: a riveted pressure vessel, heart window, gauges, and pipes. -->
   <g>
-    <rect x="16" y="101" width="24" height="3" fill="#081820"/>
-    <rect x="19" y="98" width="18" height="4" fill="#346856"/>
-    <rect x="17" y="89" width="4" height="11" fill="#081820"/>
-    <rect x="18" y="90" width="2" height="8" fill="#88c070"/>
-    <rect x="36" y="87" width="4" height="12" fill="#081820"/>
-    <rect x="37" y="88" width="2" height="9" fill="#88c070"/>
-    <path d="M20 90v-5h3v-3h3v-2h7v2h3v3h2v9h-3v3h-3v2h-7v-2h-3v-3h-2z" fill="#081820"/>
-    <path d="M22 90v-4h3v-3h8v2h3v8h-3v3h-8v-2h-3z" fill="#346856"/>
-    <path d="M25 88h2v-2h3v2h3v-2h2v5h-2v2h-2v2h-2v-2h-2v-2h-2z" fill="#88c070"/>
-    <rect x="27" y="78" width="5" height="3" fill="#081820"/>
-    <rect x="28" y="76" width="3" height="3" fill="#346856"/>
+    <path d="M16 100h4v-3h5v1h6v-2h6v2h5v-2h4v3h2v5H16z" fill="#081820"/>
+    <path d="M18 100h7v-1h7v1h6v-1h6v3H18z" fill="#88c070"/>
+    <path d="M21 103h8v-2h8v2h8v1H21z" fill="#346856"/>
+    <rect x="17" y="88" width="6" height="12" fill="#081820"/>
+    <rect x="19" y="89" width="2" height="9" fill="#88c070"/>
+    <rect x="42" y="87" width="6" height="13" fill="#081820"/>
+    <rect x="44" y="88" width="2" height="10" fill="#88c070"/>
+    <path d="M21 91v-6h3v-3h4v-2h9v2h4v3h3v10h-3v3h-4v2h-9v-2h-4v-3h-3z" fill="#081820"/>
+    <path d="M24 91v-5h3v-3h11v2h3v9h-3v3H27v-2h-3z" fill="#346856"/>
+    <path d="M27 88h3v-2h4v2h4v-2h3v6h-2v2h-3v3h-3v-3h-3v-2h-3z" fill="#88c070"/>
+    <path d="M26 80h3v-3h7v3h3v3H26z" fill="#081820"/>
+    <rect x="29" y="76" width="5" height="4" fill="#346856"/>
+    <path d="M38 82h3v-3h4v3h3v3H38z" fill="#081820"/>
+    <rect x="41" y="80" width="3" height="3" fill="#88c070"/>
+    <rect x="24" y="92" width="3" height="3" fill="#88c070"/>
+    <rect x="39" y="91" width="3" height="3" fill="#88c070"/>
   </g>
 
-  <!-- Hidden source tiles: repaired sparkle and locked padlock. -->
+  <!-- Hidden source tiles: repair sparkle and padlock, copied over landmarks at runtime. -->
   <g transform="translate(144 104)">
     <rect width="8" height="8" fill="#e0f8d0"/>
     <rect x="3" y="0" width="2" height="3" fill="#346856"/>

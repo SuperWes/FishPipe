@@ -13,7 +13,7 @@
 #define story_map_TILE_H 8
 #define story_map_WIDTH 160
 #define story_map_HEIGHT 112
-#define story_map_TILE_COUNT 79
+#define story_map_TILE_COUNT 127
 #define story_map_PALETTE_COUNT 1
 #define story_map_COLORS_PER_PALETTE 4
 #define story_map_TOTAL_COLORS 4
@@ -24,6 +24,6 @@ extern const unsigned char story_map_map[280];
 BANKREF_EXTERN(story_map)
 
 extern const palette_color_t story_map_palettes[4];
-extern const uint8_t story_map_tiles[1264];
+extern const uint8_t story_map_tiles[2032];
 
 #endif

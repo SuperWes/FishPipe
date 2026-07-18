@@ -72,14 +72,14 @@ static const StoryColorScheme story_color_schemes[CAMPAIGN_SHIFT_COUNT] = {
 };
 
 static const uint8_t story_map_node_x[CAMPAIGN_SHIFT_COUNT] = {
-    2u, 15u, 15u, 2u, 2u
+    2u, 14u, 14u, 2u, 2u
 };
 
 static const uint8_t story_map_node_y[CAMPAIGN_SHIFT_COUNT] = {
     1u, 1u, 6u, 6u, 10u
 };
 
-static uint8_t story_map_attributes[10];
+static uint8_t story_map_attributes[12];
 
 static const palette_color_t story_map_screen_palettes[32] = {
     RGBHTML(0xb8d8d0), RGBHTML(0xc8f8c0), RGBHTML(0x78c838), RGBHTML(0x305838),
@@ -404,10 +404,10 @@ void story_draw_map(
     if (_cpu == CGB_TYPE) {
         set_bkg_palette(0u, 8u, story_map_screen_palettes);
         set_sprite_palette(0u, 1u, story_color_schemes[active_shift].fish);
-        story_set_map_attributes(5u, 2u, 10u, 1u, 0u);
+        story_set_map_attributes(6u, 2u, 8u, 1u, 0u);
         story_set_map_attributes(16u, 4u, 1u, 2u, 0u);
-        story_set_map_attributes(5u, 7u, 10u, 1u, 0u);
-        story_set_map_attributes(3u, 9u, 1u, 1u, 0u);
+        story_set_map_attributes(6u, 7u, 8u, 1u, 0u);
+        story_set_map_attributes(4u, 9u, 1u, 1u, 0u);
     }
 
     for (index = 0u; index < CAMPAIGN_SHIFT_COUNT; ++index) {
@@ -423,17 +423,26 @@ void story_draw_map(
             story_set_map_attributes(
                 story_map_node_x[index],
                 story_map_node_y[index],
-                3u,
+                4u,
                 3u,
                 (index > active_shift) && !ending_next
                     ? 1u
                     : (uint8_t)(3u + index)
             );
+            if ((index <= active_shift) || ending_next) {
+                story_set_map_attributes(
+                    story_map_node_x[index],
+                    (uint8_t)(story_map_node_y[index] + 2u),
+                    4u,
+                    1u,
+                    0u
+                );
+            }
         }
 
         if (marker_source != NULL) {
             set_bkg_based_tiles(
-                (uint8_t)(story_map_node_x[index] + 2u),
+                (uint8_t)(story_map_node_x[index] + 3u),
                 story_map_node_y[index],
                 1u,
                 1u,
