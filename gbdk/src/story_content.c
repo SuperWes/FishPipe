@@ -9,10 +9,15 @@
 
 #include "campaign.h"
 #include "fish.h"
+#include "story_map.h"
 
 #define STORY_MAP_TILE_BASE 36u
-#define STORY_MAP_HORIZONTAL_TILE STORY_MAP_TILE_BASE
-#define STORY_MAP_VERTICAL_TILE (STORY_MAP_TILE_BASE + 1u)
+#define STORY_MAP_WIDTH_TILES (story_map_WIDTH / story_map_TILE_W)
+#define STORY_MAP_HEIGHT_TILES (story_map_HEIGHT / story_map_TILE_H)
+#define STORY_MAP_REPAIRED_SOURCE \
+    ((13u * STORY_MAP_WIDTH_TILES) + 18u)
+#define STORY_MAP_LOCKED_SOURCE \
+    ((13u * STORY_MAP_WIDTH_TILES) + 19u)
 
 typedef struct StoryColorScheme {
     palette_color_t playfield[4];
@@ -67,21 +72,42 @@ static const StoryColorScheme story_color_schemes[CAMPAIGN_SHIFT_COUNT] = {
 };
 
 static const uint8_t story_map_node_x[CAMPAIGN_SHIFT_COUNT] = {
-    3u, 14u, 14u, 3u, 3u
+    2u, 15u, 15u, 2u, 2u
 };
 
 static const uint8_t story_map_node_y[CAMPAIGN_SHIFT_COUNT] = {
-    4u, 4u, 8u, 8u, 12u
+    1u, 1u, 6u, 6u, 10u
 };
 
-static uint8_t story_map_node_attribute;
+static uint8_t story_map_attributes[10];
 
-static const uint8_t story_map_tiles[32] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff,
-    0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18,
-    0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18
+static const palette_color_t story_map_screen_palettes[32] = {
+    RGBHTML(0xb8d8d0), RGBHTML(0xc8f8c0), RGBHTML(0x78c838), RGBHTML(0x305838),
+    RGBHTML(0xb8d8d0), RGBHTML(0xa8c0b8), RGBHTML(0x688078), RGBHTML(0x304840),
+    RGBHTML(0xb8d8d0), RGBHTML(0xf0fff0), RGBHTML(0x789890), RGBHTML(0x183838),
+    RGBHTML(0xb8d8d0), RGBHTML(0xf0b0e8), RGBHTML(0xb050c0), RGBHTML(0x482058),
+    RGBHTML(0xb8d8d0), RGBHTML(0xb8f078), RGBHTML(0x50a848), RGBHTML(0x184830),
+    RGBHTML(0xb8d8d0), RGBHTML(0xf8d080), RGBHTML(0xd87848), RGBHTML(0x683830),
+    RGBHTML(0xb8d8d0), RGBHTML(0x90d8f8), RGBHTML(0x3888c0), RGBHTML(0x183860),
+    RGBHTML(0xb8d8d0), RGBHTML(0xffb0c8), RGBHTML(0xe84878), RGBHTML(0x681838)
 };
+
+static void story_set_map_attributes(
+    uint8_t x,
+    uint8_t y,
+    uint8_t width,
+    uint8_t height,
+    uint8_t palette
+) {
+    uint8_t index;
+    uint8_t count;
+
+    count = (uint8_t)(width * height);
+    for (index = 0u; index < count; ++index) {
+        story_map_attributes[index] = palette;
+    }
+    set_bkg_attributes(x, y, width, height, story_map_attributes);
+}
 
 static void story_print_score(int32_t score) {
     if (score < 0L) {
@@ -355,50 +381,70 @@ void story_draw_map(
     bool ending_next
 ) BANKED {
     uint8_t index;
+    const unsigned char *marker_source;
 
-    gotoxy(5u, 1u);
-    printf("REEF ROUTE");
-    gotoxy(3u, 2u);
-    printf("O DONE  X LOCK");
-
-    set_bkg_data(STORY_MAP_TILE_BASE, 2u, story_map_tiles);
-    fill_bkg_rect(4u, 4u, 10u, 1u, STORY_MAP_HORIZONTAL_TILE);
-    fill_bkg_rect(14u, 5u, 1u, 3u, STORY_MAP_VERTICAL_TILE);
-    fill_bkg_rect(4u, 8u, 10u, 1u, STORY_MAP_HORIZONTAL_TILE);
-    fill_bkg_rect(3u, 9u, 1u, 3u, STORY_MAP_VERTICAL_TILE);
+    set_bkg_data(STORY_MAP_TILE_BASE, story_map_TILE_COUNT, story_map_tiles);
+    set_bkg_based_tiles(
+        0u,
+        0u,
+        STORY_MAP_WIDTH_TILES,
+        STORY_MAP_HEIGHT_TILES,
+        story_map_map,
+        STORY_MAP_TILE_BASE
+    );
+    set_bkg_based_tiles(
+        18u,
+        13u,
+        2u,
+        1u,
+        story_map_map,
+        STORY_MAP_TILE_BASE
+    );
 
     if (_cpu == CGB_TYPE) {
+        set_bkg_palette(0u, 8u, story_map_screen_palettes);
         set_sprite_palette(0u, 1u, story_color_schemes[active_shift].fish);
-        for (index = 0u; index < CAMPAIGN_SHIFT_COUNT; ++index) {
-            set_bkg_palette(
-                (uint8_t)(3u + index),
-                1u,
-                story_color_schemes[index].ui
-            );
-        }
+        story_set_map_attributes(5u, 2u, 10u, 1u, 0u);
+        story_set_map_attributes(16u, 4u, 1u, 2u, 0u);
+        story_set_map_attributes(5u, 7u, 10u, 1u, 0u);
+        story_set_map_attributes(3u, 9u, 1u, 1u, 0u);
     }
 
     for (index = 0u; index < CAMPAIGN_SHIFT_COUNT; ++index) {
-        gotoxy(story_map_node_x[index], story_map_node_y[index]);
         if (ending_next || (index < active_shift)) {
-            printf("O");
+            marker_source = &story_map_map[STORY_MAP_REPAIRED_SOURCE];
         } else if (index > active_shift) {
-            printf("X");
+            marker_source = &story_map_map[STORY_MAP_LOCKED_SOURCE];
         } else {
-            printf("%u", (uint16_t)(index + 1u));
+            marker_source = NULL;
         }
 
         if (_cpu == CGB_TYPE) {
-            story_map_node_attribute = (uint8_t)(3u + index);
-            set_bkg_attributes(
+            story_set_map_attributes(
                 story_map_node_x[index],
+                story_map_node_y[index],
+                3u,
+                3u,
+                (index > active_shift) && !ending_next
+                    ? 1u
+                    : (uint8_t)(3u + index)
+            );
+        }
+
+        if (marker_source != NULL) {
+            set_bkg_based_tiles(
+                (uint8_t)(story_map_node_x[index] + 2u),
                 story_map_node_y[index],
                 1u,
                 1u,
-                &story_map_node_attribute
+                marker_source,
+                STORY_MAP_TILE_BASE
             );
         }
     }
+
+    gotoxy(5u, 0u);
+    printf("REEF ROUTE");
 
     gotoxy(2u, 14u);
     if (ending_next) {
@@ -421,11 +467,11 @@ void story_draw_map_fish(uint8_t active_shift, uint8_t frame) BANKED {
     uint8_t center_y;
 
     if ((active_shift == 1u) || (active_shift == 2u)) {
-        center_x = 132u;
+        center_x = 152u;
     } else {
-        center_x = 12u;
+        center_x = 8u;
     }
-    center_y = (uint8_t)((story_map_node_y[active_shift] * 8u) + 4u);
+    center_y = (uint8_t)((story_map_node_y[active_shift] * 8u) + 12u);
     move_metasprite_ex(
         fish_metasprites[frame & 1u],
         0u,

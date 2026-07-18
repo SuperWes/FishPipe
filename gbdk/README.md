@@ -17,12 +17,13 @@ The title screen offers two modes:
   fifth restores the reef and permanently unlocks Overtime. Continue restarts
   the latest unlocked shift on a clean board rather than restoring a run in
   progress. Select starts Overtime after the campaign has been completed.
-- New Game and Continue arrive at the Reef Route map before the shift briefing.
-  Its animated fish marks the current location, `O` marks repaired areas, and
-  `X` marks locked areas. Each shift transition returns to the map, and the
-  completed five-location route leads into the ending. Every location has its
-  own node color on GBC, while the same status symbols keep the map readable
-  on monochrome hardware.
+- New Game and Continue arrive at a graphical Reef Route map before the shift
+  briefing. Coral, kelp, a trench, old ruins, and the heart pump form five
+  illustrated landmarks along one conduit. The animated fish marks the current
+  location, repaired areas regain their phase color and sparkle, and locked
+  areas are desaturated and padlocked. Each shift transition returns to the
+  map, and the completed route leads into the ending. The landmark silhouettes
+  and status icons keep it readable on monochrome hardware.
 - A fresh Story save begins with a four-part, playable Training Dive. It uses
   deterministic boards to teach moving and rotating a pipe, firing through a
   left-to-right route, matching both contract markers, recognizing a failed
@@ -149,4 +150,4 @@ source image changes.
 - `tests/`: regression tests for board behavior, gameplay rules, score saves,
   and campaign saves.
 - `generated/`: tilemaps, tiles, and metasprites converted from the original
-  Fish Pipe artwork.
+  Fish Pipe artwork and the graphical Story map.

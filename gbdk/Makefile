@@ -15,6 +15,7 @@ GAME_SOURCES := \
 	src/story_content.c \
 	src/scores.c \
 	generated/title.c \
+	generated/story_map.c \
 	generated/playfield.c \
 	generated/pipes_bg.c \
 	generated/pipes_sprite.c \
@@ -26,6 +27,7 @@ GAME_SOURCES := \
 
 GENERATED_HEADERS := \
 	generated/title.h \
+	generated/story_map.h \
 	generated/playfield.h \
 	generated/pipes_bg.h \
 	generated/pipes_sprite.h \
@@ -71,6 +73,11 @@ generated/title.c: ../assets/backgrounds/title.png | generated
 	$(PNG2ASSET) $< -c $@ -map -noflip -b 255
 
 generated/title.h: generated/title.c
+
+generated/story_map.c: ../assets/backgrounds/story_map.png | generated
+	$(PNG2ASSET) $< -c $@ -map -noflip -b 255
+
+generated/story_map.h: generated/story_map.c
 
 generated/playfield.c: ../assets/backgrounds/bg1.png | generated
 	$(PNG2ASSET) $< -c $@ -map -noflip -b 255
