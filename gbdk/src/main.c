@@ -107,6 +107,9 @@
 #define TITLE_MENU_ARCADE 0u
 #define TITLE_MENU_STORY 1u
 #define TITLE_MENU_SCORES 2u
+#define STORY_MENU_NEW_GAME 0u
+#define STORY_MENU_CONTINUE 1u
+#define STORY_MENU_OVERTIME 2u
 #define JUNK_ELIGIBLE_ROLL_SIDES 17u
 #define JUNK_ELIGIBLE_ROLL_WINS 3u
 #define JUNK_VARIANT 1u
@@ -235,6 +238,9 @@ static bool tutorial_rotated;
 static bool tutorial_ready_to_fire;
 static bool story_map_to_ending;
 static uint8_t title_menu_selection;
+static uint8_t story_menu_selection;
+static uint8_t story_menu_last_option;
+static uint8_t menu_action;
 
 static void show_story_map(bool ending_next);
 static void show_story_briefing(void);
@@ -847,6 +853,7 @@ static void draw_title_sprites(void) {
 static void show_title_screen(void) {
     DISPLAY_OFF;
     title_menu_selection = TITLE_MENU_ARCADE;
+    story_menu_selection = STORY_MENU_NEW_GAME;
     story_campaign_active = false;
     tutorial_active = false;
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
@@ -1090,17 +1097,24 @@ static void prepare_story_screen(void) {
 }
 
 static void show_story_menu(void) {
+    bool has_continue;
+
     story_campaign_active = false;
+    has_continue = campaign_has_continue(&campaign_progress);
     prepare_high_score_screen();
-    story_draw_menu(
+    story_menu_last_option = story_draw_menu(
         campaign_progress.unlocked_shift,
-        campaign_has_continue(&campaign_progress),
+        has_continue,
         campaign_progress.completed
     );
+    if (story_menu_selection > story_menu_last_option) {
+        story_menu_selection = STORY_MENU_NEW_GAME;
+    }
+    story_draw_menu_fish(story_menu_selection, 0u);
 
     game_state = GAME_STORY_MENU;
     SHOW_BKG;
-    HIDE_SPRITES;
+    SHOW_SPRITES;
     DISPLAY_ON;
 }
 
@@ -2056,16 +2070,12 @@ void main(void) {
         switch (game_state) {
             case GAME_TITLE:
                 draw_title_sprites();
-                if (pressed & J_UP) {
-                    title_menu_selection = (title_menu_selection == 0u)
-                        ? (TITLE_MENU_OPTION_COUNT - 1u)
-                        : (uint8_t)(title_menu_selection - 1u);
-                } else if (pressed & J_DOWN) {
-                    ++title_menu_selection;
-                    if (title_menu_selection >= TITLE_MENU_OPTION_COUNT) {
-                        title_menu_selection = 0u;
-                    }
-                } else if (pressed & (J_A | J_START)) {
+                menu_action = story_update_menu(
+                    &title_menu_selection,
+                    TITLE_MENU_OPTION_COUNT - 1u,
+                    pressed
+                );
+                if (menu_action == STORY_MENU_ACTION_SELECT) {
                     if (title_menu_selection == TITLE_MENU_STORY) {
                         show_story_menu();
                     } else if (title_menu_selection == TITLE_MENU_SCORES) {
@@ -2104,7 +2114,7 @@ void main(void) {
                 draw_game_sprites();
                 break;
             case GAME_OVER:
-                if (pressed & J_START) {
+                if (pressed & (J_B | J_START)) {
                     show_title_screen();
                 }
                 break;
@@ -2114,27 +2124,36 @@ void main(void) {
                 }
                 break;
             case GAME_STORY_MENU:
-                if (pressed & J_B) {
+                story_draw_menu_fish(
+                    story_menu_selection,
+                    (uint8_t)((frame_counter >> 4) & 1u)
+                );
+                menu_action = story_update_menu(
+                    &story_menu_selection,
+                    story_menu_last_option,
+                    pressed
+                );
+                if (menu_action == STORY_MENU_ACTION_BACK) {
                     show_title_screen();
-                } else if (pressed & J_A) {
-                    story_shift_index = 0u;
-                    story_jobs_completed = 0u;
-                    story_campaign_active = false;
-                    if (campaign_progress.tutorial_completed) {
+                } else if (menu_action == STORY_MENU_ACTION_SELECT) {
+                    if (story_menu_selection == STORY_MENU_NEW_GAME) {
+                        story_shift_index = 0u;
+                        story_jobs_completed = 0u;
+                        story_campaign_active = false;
+                        if (campaign_progress.tutorial_completed) {
+                            show_story_map(false);
+                        } else {
+                            show_tutorial_page(0u);
+                        }
+                    } else if (story_menu_selection == STORY_MENU_CONTINUE) {
+                        story_shift_index = campaign_progress.unlocked_shift;
+                        story_jobs_completed = 0u;
+                        story_campaign_active = false;
                         show_story_map(false);
                     } else {
-                        show_tutorial_page(0u);
+                        story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
+                        start_game(MODE_STORY, true);
                     }
-                } else if ((pressed & J_START) &&
-                           campaign_has_continue(&campaign_progress)) {
-                    story_shift_index = campaign_progress.unlocked_shift;
-                    story_jobs_completed = 0u;
-                    story_campaign_active = false;
-                    show_story_map(false);
-                } else if ((pressed & J_SELECT) &&
-                           campaign_progress.completed) {
-                    story_shift_index = CAMPAIGN_SHIFT_COUNT - 1u;
-                    start_game(MODE_STORY, true);
                 }
                 break;
             case GAME_TUTORIAL_PAGE:
@@ -2150,7 +2169,7 @@ void main(void) {
                 break;
             case GAME_STORY_BRIEFING:
                 if (pressed & J_B) {
-                    show_story_menu();
+                    show_story_map(false);
                 } else if (pressed & (J_A | J_START)) {
                     if (story_campaign_active) {
                         start_next_story_shift();

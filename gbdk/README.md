@@ -11,14 +11,16 @@ cursor, and A or Start selects Arcade, Rescue, or Scores:
 
 - **Arcade** is the existing endless score mode. Its top-five
   leaderboard is saved to cartridge SRAM; Rescue bonuses never enter it.
-- **Rescue** opens the Reef Rescue campaign menu with New Game and Continue.
-  Complete five exact marked inlet-to-outlet repairs in each of five areas:
+- **Rescue** opens a cursor menu with New Game, Continue, and Overtime. It uses
+  the same Up/Down and A/Start controls as the title; unavailable choices are
+  labeled `LOCKED` and skipped by the cursor. Complete five exact marked
+  inlet-to-outlet repairs in each of five areas:
   Coral Nursery, Kelp Forest, Old Reef, Deep Trench, and Heart Pump. Each
   restored area saves the next checkpoint, awards 1,000 points, and advances
   the story; the fifth restores the reef and permanently unlocks Overtime.
   Continue restarts the latest unlocked area on a clean board rather than
-  restoring a run in progress. Select starts Overtime after the campaign has
-  been completed.
+  restoring a run in progress. Overtime unlocks after the campaign has been
+  completed.
 - New Game and Continue arrive at a graphical Reef Route map before the area
   briefing. Coral, kelp, a trench, old ruins, and the heart pump form five
   illustrated landmarks along one conduit. The animated fish marks the current
@@ -58,8 +60,9 @@ cursor, and A or Start selects Arcade, Rescue, or Scores:
 - A pipe rests briefly before locking, so it can still be moved or rotated at
   the bottom of its fall.
 - Select toggles the NEXT preview during a run without changing the board.
-- B returns from secondary screens such as Rescue, Scores, and the Reef Route;
-  it does nothing on the title screen, where A or Start confirms the cursor.
+- B consistently returns to the preceding menu or map from Rescue, briefings,
+  results, Scores, and the Reef Route. It does nothing on the title screen,
+  where A or Start confirms the cursor.
 - Start pauses and resumes every active gameplay state, including bubble and
   route-clear animations. The pause HUD doubles as a compact control reminder.
   The saved top score is displayed on the title.

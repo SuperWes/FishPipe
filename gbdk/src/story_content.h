@@ -8,6 +8,10 @@
 #include "board.h"
 #include "scores.h"
 
+#define STORY_MENU_ACTION_NONE 0u
+#define STORY_MENU_ACTION_BACK 1u
+#define STORY_MENU_ACTION_SELECT 2u
+
 #define STORY_FEEDBACK_NONE 0u
 #define STORY_FEEDBACK_SCORE 1u
 #define STORY_FEEDBACK_FLUSH 2u
@@ -57,10 +61,16 @@ void story_setup_tutorial_lesson(
     uint8_t lesson,
     TutorialLessonSetup *setup
 ) BANKED;
-void story_draw_menu(
+uint8_t story_draw_menu(
     uint8_t unlocked_shift,
     bool has_continue,
     bool overtime_unlocked
+) BANKED;
+void story_draw_menu_fish(uint8_t selection, uint8_t frame) BANKED;
+uint8_t story_update_menu(
+    uint8_t *selection,
+    uint8_t last_option,
+    uint8_t pressed
 ) BANKED;
 void story_draw_map(
     uint8_t active_shift,

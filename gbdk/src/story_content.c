@@ -350,27 +350,68 @@ void story_draw_title_menu(void) BANKED {
     gotoxy(3u, 16u); printf("BY WES AND TIM");
 }
 
-void story_draw_menu(
+uint8_t story_draw_menu(
     uint8_t unlocked_shift,
     bool has_continue,
     bool overtime_unlocked
 ) BANKED {
+    uint8_t last_option;
+
+    last_option = overtime_unlocked ? 2u : (has_continue ? 1u : 0u);
     gotoxy(5u, 1u);
     printf("REEF RESCUE");
-    gotoxy(4u, 4u);
-    printf("A NEW GAME");
-    gotoxy(2u, 7u);
+    gotoxy(4u, 5u);
+    printf("NEW GAME");
+    gotoxy(4u, 8u);
     if (has_continue) {
-        printf("START CONTINUE %u", (uint16_t)(unlocked_shift + 1u));
+        printf("CONTINUE AREA %u", (uint16_t)(unlocked_shift + 1u));
     } else {
-        printf("NO CONTINUE YET");
+        printf("CONTINUE LOCKED");
     }
+    gotoxy(4u, 11u);
     if (overtime_unlocked) {
-        gotoxy(2u, 10u);
-        printf("SELECT OVERTIME");
+        printf("OVERTIME");
+    } else {
+        printf("OVERTIME LOCKED");
     }
-    gotoxy(5u, 15u);
-    printf("B TO TITLE");
+    gotoxy(7u, 15u);
+    printf("B BACK");
+    return last_option;
+}
+
+void story_draw_menu_fish(uint8_t selection, uint8_t frame) BANKED {
+    move_metasprite_ex(
+        fish_metasprites[frame & 1u],
+        0u,
+        OAMF_CGB_PAL0,
+        0u,
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + 24u),
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + 44u + (selection * 24u))
+    );
+    hide_sprites_range(2u, MAX_HARDWARE_SPRITES);
+}
+
+uint8_t story_update_menu(
+    uint8_t *selection,
+    uint8_t last_option,
+    uint8_t pressed
+) BANKED {
+    if ((pressed & J_B) != 0u) {
+        return STORY_MENU_ACTION_BACK;
+    }
+    if ((pressed & J_UP) != 0u) {
+        *selection = (*selection == 0u)
+            ? last_option
+            : (uint8_t)(*selection - 1u);
+    } else if ((pressed & J_DOWN) != 0u) {
+        ++*selection;
+        if (*selection > last_option) {
+            *selection = 0u;
+        }
+    } else if ((pressed & (J_A | J_START)) != 0u) {
+        return STORY_MENU_ACTION_SELECT;
+    }
+    return STORY_MENU_ACTION_NONE;
 }
 
 static void story_print_map_location(uint8_t shift) {
@@ -554,7 +595,7 @@ void story_draw_briefing(uint8_t shift) BANKED {
     gotoxy(3u, 13u);
     printf("START DIVE");
     gotoxy(5u, 15u);
-    printf("B TO MENU");
+    printf("B TO MAP");
 }
 
 void story_draw_shift_complete(
@@ -611,7 +652,7 @@ void story_draw_results(
     if (has_continue) {
         gotoxy(3u, 12u); printf("CONTINUE SAVED");
     }
-    gotoxy(3u, 16u); printf("START TO TITLE");
+    gotoxy(3u, 16u); printf("B/START TO TITLE");
 }
 
 void story_draw_high_score_rows(
@@ -659,5 +700,5 @@ void story_draw_arcade_results(
     } else if (marked_rank != HIGH_SCORE_NO_RANK) {
         gotoxy(5u, 14u); printf("NEW TOP 5");
     }
-    gotoxy(3u, 16u); printf("START TO TITLE");
+    gotoxy(3u, 16u); printf("B/START TO TITLE");
 }
