@@ -6,38 +6,40 @@ available at the repository root as a reference.
 
 ## Current gameplay
 
-The title screen offers two modes:
+The title screen has a three-item menu. Up and Down move the animated fish
+cursor, and A or Start selects Arcade, Rescue, or Scores:
 
-- **Arcade** (`A` or Start) is the existing endless score mode. Its top-five
-  leaderboard is saved to cartridge SRAM; Story bonuses never enter it.
-- **Story** (`B`) opens a campaign menu with New Game and Continue. Repair five
-  exact marked inlet-to-outlet jobs in each of five shifts: Coral Nursery,
-  Kelp Forest, Old Reef, Deep Trench, and Heart Pump. Each completed shift
-  saves the next checkpoint, awards 1,000 points, and advances the story; the
-  fifth restores the reef and permanently unlocks Overtime. Continue restarts
-  the latest unlocked shift on a clean board rather than restoring a run in
-  progress. Select starts Overtime after the campaign has been completed.
-- New Game and Continue arrive at a graphical Reef Route map before the shift
+- **Arcade** is the existing endless score mode. Its top-five
+  leaderboard is saved to cartridge SRAM; Rescue bonuses never enter it.
+- **Rescue** opens the Reef Rescue campaign menu with New Game and Continue.
+  Complete five exact marked inlet-to-outlet repairs in each of five areas:
+  Coral Nursery, Kelp Forest, Old Reef, Deep Trench, and Heart Pump. Each
+  restored area saves the next checkpoint, awards 1,000 points, and advances
+  the story; the fifth restores the reef and permanently unlocks Overtime.
+  Continue restarts the latest unlocked area on a clean board rather than
+  restoring a run in progress. Select starts Overtime after the campaign has
+  been completed.
+- New Game and Continue arrive at a graphical Reef Route map before the area
   briefing. Coral, kelp, a trench, old ruins, and the heart pump form five
   illustrated landmarks along one conduit. The animated fish marks the current
   location, repaired areas regain their phase color and sparkle, and locked
-  areas are desaturated and padlocked. Each shift transition returns to the
+  areas are desaturated and padlocked. Each area transition returns to the
   map, and the completed route leads into the ending. The landmark silhouettes
   and status icons keep it readable on monochrome hardware.
-- A fresh Story save begins with a four-part, playable Training Dive. It uses
+- A fresh Rescue save begins with a four-part, playable Training Dive. It uses
   deterministic boards to teach moving and rotating a pipe, firing through a
   left-to-right route, matching both contract markers, recognizing a failed
   flush, and clearing adjacent junk. B skips training; after it has been
   completed or skipped, its checksummed save flag prevents it from interrupting
-  later New Games. Existing saves with unlocked shifts remain compatible.
-- Each Story shift has its own Game Boy Color palette, junk frequency, and
+  later New Games. Existing saves with unlocked areas remain compatible.
+- Each Rescue area has its own Game Boy Color palette, junk frequency, and
   starting pressure. The original monochrome rendering is retained on DMG
-  hardware. Exact jobs build a contract streak worth 100, 200, 300, and so on,
-  capped at 1,000 points per job. A failed flush breaks the contract streak;
-  ordinary connections and harmless misses do not. Story game over shows the
-  current shift, jobs, longest route, and best streak without modifying the
+  hardware. Exact repairs build a streak worth 100, 200, 300, and so on,
+  capped at 1,000 points per repair. A failed flush breaks the repair streak;
+  ordinary connections and harmless misses do not. Dive Ended shows the
+  current area, repairs, longest route, and best streak without modifying the
   Arcade leaderboard.
-- Select on the title opens the saved Arcade scores.
+- **Scores** opens the saved Arcade top-five leaderboard.
 
 - The board is four columns by six rows: wider than the original layout, but
   still compact enough to read at a glance on the Game Boy screen.
@@ -55,8 +57,9 @@ The title screen offers two modes:
 - B rotates a falling pipe. Junk cannot rotate.
 - A pipe rests briefly before locking, so it can still be moved or rotated at
   the bottom of its fall.
-- Select toggles the NEXT preview during a run without changing the board. On
-  the title screen, Select opens the complete saved top-five leaderboard.
+- Select toggles the NEXT preview during a run without changing the board.
+- B returns from secondary screens such as Rescue, Scores, and the Reef Route;
+  it does nothing on the title screen, where A or Start confirms the cursor.
 - Start pauses and resumes every active gameplay state, including bubble and
   route-clear animations. The pause HUD doubles as a compact control reminder.
   The saved top score is displayed on the title.
@@ -80,7 +83,7 @@ The title screen offers two modes:
   150, 300, then 500 points each. The live score can fall as low as -1000;
   `FLUSH n` remains visible in the HUD. A miss neither advances nor resets
   this streak.
-- Temporary HUD messages distinguish `ROUTE`, `JOB DONE`, and `BAD PIPE`
+- Temporary HUD messages distinguish `ROUTE`, `RESTORED`, and `BAD PIPE`
   outcomes before showing their score or penalty, making the board reaction
   explicit without slowing play.
 - Every valid left-to-right connection flashes, scores, clears its pipe path
@@ -137,17 +140,17 @@ source image changes.
 
 - `src/board.c`: board state, rotation, bounded route tracing, clearing, and
   compaction. It has no Game Boy dependencies and is host-testable.
-- `src/rules.c`: chain scoring, Story bonuses, flush penalties, and drop-based
+- `src/rules.c`: chain scoring, Rescue bonuses, flush penalties, and drop-based
   difficulty.
 - `src/scores.c`: top-five ranking plus versioned, checksummed save-data
   encoding and validation.
-- `src/campaign.c`: independent, versioned Story checkpoint and training save
+- `src/campaign.c`: independent, versioned Rescue checkpoint and training save
   data, banked to preserve fixed-ROM space.
-- `src/story_content.c`: banked Story and tutorial text, guided-board setup,
+- `src/story_content.c`: banked Rescue and tutorial text, guided-board setup,
   Reef Route rendering, HUD presentation, and the five GBC color schemes.
 - `src/main.c`: hardware setup, rendering, controls, falling-piece timing,
   bubble animation, scoring, and screen states.
 - `tests/`: regression tests for board behavior, gameplay rules, score saves,
   and campaign saves.
 - `generated/`: tilemaps, tiles, and metasprites converted from the original
-  Fish Pipe artwork and the graphical Story map.
+  Fish Pipe artwork and the graphical Reef Route map.

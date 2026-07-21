@@ -48,6 +48,7 @@ typedef struct TutorialLessonSetup {
 
 void story_load_gameplay_colors(uint8_t shift) BANKED;
 void story_load_text_colors(uint8_t shift) BANKED;
+void story_draw_title_menu(void) BANKED;
 void story_draw_hud(const StoryHudState *hud) BANKED;
 void story_draw_pause_hud(void) BANKED;
 void story_draw_tutorial_page(uint8_t page) BANKED;

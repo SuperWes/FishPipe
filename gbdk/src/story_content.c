@@ -72,14 +72,14 @@ static const StoryColorScheme story_color_schemes[CAMPAIGN_SHIFT_COUNT] = {
 };
 
 static const uint8_t story_map_node_x[CAMPAIGN_SHIFT_COUNT] = {
-    2u, 14u, 14u, 2u, 2u
+    2u, 15u, 15u, 2u, 2u
 };
 
 static const uint8_t story_map_node_y[CAMPAIGN_SHIFT_COUNT] = {
     1u, 1u, 6u, 6u, 10u
 };
 
-static uint8_t story_map_attributes[12];
+static uint8_t story_map_attributes[10];
 
 static const palette_color_t story_map_screen_palettes[32] = {
     RGBHTML(0xb8d8d0), RGBHTML(0xc8f8c0), RGBHTML(0x78c838), RGBHTML(0x305838),
@@ -183,7 +183,7 @@ void story_draw_hud(const StoryHudState *hud) BANKED {
         } else if (hud->feedback_kind == STORY_FEEDBACK_CONTRACT) {
             gotoxy(0u, 3u);
             if ((hud->feedback_phase & 1u) != 0u) {
-                printf("JOB DONE");
+                printf("RESTORED");
             } else {
                 printf("+%u", hud->feedback_score);
             }
@@ -206,7 +206,7 @@ void story_draw_hud(const StoryHudState *hud) BANKED {
             printf("OT S%u", (uint16_t)hud->contract_streak);
         } else {
             printf(
-                "%u J%u-5",
+                "A%u R%u-5",
                 (uint16_t)(hud->shift_index + 1u),
                 (uint16_t)(hud->jobs_completed + 1u)
             );
@@ -243,9 +243,9 @@ void story_draw_tutorial_page(uint8_t page) BANKED {
         gotoxy(2u, 4u); printf("ANY FLOW FROM LEFT");
         gotoxy(3u, 5u); printf("TO RIGHT SCORES");
         gotoxy(2u, 8u); printf("LONGER ROUTES PAY");
-        gotoxy(3u, 13u); printf("START: JOBS");
+        gotoxy(3u, 13u); printf("START: REPAIRS");
     } else if (page == 2u) {
-        printf("JOB COMPLETE");
+        printf("FLOW RESTORED");
         gotoxy(2u, 4u); printf("MATCH BOTH MARKERS");
         gotoxy(2u, 6u); printf("THE WHOLE BOARD");
         gotoxy(5u, 7u); printf("CLEARS");
@@ -334,7 +334,7 @@ void story_load_gameplay_colors(uint8_t shift) BANKED {
     set_sprite_palette(0u, 1u, scheme->fish);
     set_sprite_palette(1u, 1u, scheme->pipe);
     set_sprite_palette(2u, 1u, scheme->bubble);
-    set_sprite_palette(3u, 1u, scheme->junk);
+    set_sprite_palette(3u, 1u, scheme->pipe);
 }
 
 void story_load_text_colors(uint8_t shift) BANKED {
@@ -343,13 +343,20 @@ void story_load_text_colors(uint8_t shift) BANKED {
     }
 }
 
+void story_draw_title_menu(void) BANKED {
+    gotoxy(11u, 12u); printf("ARCADE");
+    gotoxy(11u, 13u); printf("RESCUE");
+    gotoxy(11u, 14u); printf("SCORES");
+    gotoxy(3u, 16u); printf("BY WES AND TIM");
+}
+
 void story_draw_menu(
     uint8_t unlocked_shift,
     bool has_continue,
     bool overtime_unlocked
 ) BANKED {
     gotoxy(5u, 1u);
-    printf("STORY MODE");
+    printf("REEF RESCUE");
     gotoxy(4u, 4u);
     printf("A NEW GAME");
     gotoxy(2u, 7u);
@@ -381,6 +388,8 @@ void story_draw_map(
     bool ending_next
 ) BANKED {
     uint8_t index;
+    uint8_t marker_x;
+    uint8_t marker_y;
     const unsigned char *marker_source;
 
     set_bkg_data(STORY_MAP_TILE_BASE, story_map_TILE_COUNT, story_map_tiles);
@@ -404,10 +413,10 @@ void story_draw_map(
     if (_cpu == CGB_TYPE) {
         set_bkg_palette(0u, 8u, story_map_screen_palettes);
         set_sprite_palette(0u, 1u, story_color_schemes[active_shift].fish);
-        story_set_map_attributes(6u, 2u, 8u, 1u, 0u);
-        story_set_map_attributes(16u, 4u, 1u, 2u, 0u);
-        story_set_map_attributes(6u, 7u, 8u, 1u, 0u);
-        story_set_map_attributes(4u, 9u, 1u, 1u, 0u);
+        story_set_map_attributes(5u, 2u, 10u, 1u, 0u);
+        story_set_map_attributes(15u, 4u, 2u, 2u, 0u);
+        story_set_map_attributes(5u, 7u, 10u, 1u, 0u);
+        story_set_map_attributes(3u, 9u, 1u, 1u, 0u);
     }
 
     for (index = 0u; index < CAMPAIGN_SHIFT_COUNT; ++index) {
@@ -423,7 +432,7 @@ void story_draw_map(
             story_set_map_attributes(
                 story_map_node_x[index],
                 story_map_node_y[index],
-                4u,
+                3u,
                 3u,
                 (index > active_shift) && !ending_next
                     ? 1u
@@ -433,7 +442,7 @@ void story_draw_map(
                 story_set_map_attributes(
                     story_map_node_x[index],
                     (uint8_t)(story_map_node_y[index] + 2u),
-                    4u,
+                    3u,
                     1u,
                     0u
                 );
@@ -441,9 +450,22 @@ void story_draw_map(
         }
 
         if (marker_source != NULL) {
+            marker_x = ((index == 1u) || (index == 2u)) ? 18u : 1u;
+            marker_y = (uint8_t)(story_map_node_y[index] + 1u);
+            if (_cpu == CGB_TYPE) {
+                story_set_map_attributes(
+                    marker_x,
+                    marker_y,
+                    1u,
+                    1u,
+                    (index > active_shift) && !ending_next
+                        ? 1u
+                        : (uint8_t)(3u + index)
+                );
+            }
             set_bkg_based_tiles(
-                (uint8_t)(story_map_node_x[index] + 3u),
-                story_map_node_y[index],
+                marker_x,
+                marker_y,
                 1u,
                 1u,
                 marker_source,
@@ -463,7 +485,7 @@ void story_draw_map(
         printf("AT ");
         story_print_map_location(active_shift);
         gotoxy(3u, 16u);
-        printf("START SHIFT %u", (uint16_t)(active_shift + 1u));
+        printf("START AREA %u", (uint16_t)(active_shift + 1u));
     }
     gotoxy(7u, 17u);
     printf("B MENU");
@@ -494,13 +516,13 @@ void story_draw_map_fish(uint8_t active_shift, uint8_t frame) BANKED {
 
 void story_draw_briefing(uint8_t shift) BANKED {
     gotoxy(4u, 1u);
-    printf("SHIFT %u OF 5", (uint16_t)(shift + 1u));
+    printf("AREA %u OF 5", (uint16_t)(shift + 1u));
 
     switch (shift) {
         case 0u:
             gotoxy(3u, 3u); printf("CORAL NURSERY");
             gotoxy(3u, 5u); printf("BABY CORAL NEED");
-            gotoxy(5u, 6u); printf("FRESH WATER");
+            gotoxy(5u, 6u); printf("CLEAN WATER");
             gotoxy(2u, 8u); printf("REPAIR FIVE LINES");
             break;
         case 1u:
@@ -525,12 +547,12 @@ void story_draw_briefing(uint8_t shift) BANKED {
             gotoxy(5u, 3u); printf("HEART PUMP");
             gotoxy(3u, 5u); printf("THE WHOLE REEF");
             gotoxy(3u, 6u); printf("DEPENDS ON THIS");
-            gotoxy(2u, 8u); printf("ONE FINAL SHIFT");
+            gotoxy(2u, 8u); printf("ONE FINAL AREA");
             break;
     }
 
     gotoxy(3u, 13u);
-    printf("START TO WORK");
+    printf("START DIVE");
     gotoxy(5u, 15u);
     printf("B TO MENU");
 }
@@ -543,7 +565,7 @@ void story_draw_shift_complete(
     uint16_t bonus
 ) BANKED {
     gotoxy(3u, 1u);
-    printf("SHIFT COMPLETE");
+    printf("AREA RESTORED");
     gotoxy(2u, 3u);
     switch (shift) {
         case 0u: printf("CORAL DRINKS AGAIN"); break;
@@ -551,12 +573,12 @@ void story_draw_shift_complete(
         case 2u: printf("OLD REEF AWAKES"); break;
         default: printf("TRENCH LIGHTS GLOW"); break;
     }
-    gotoxy(4u, 5u); printf("JOBS 5 OF 5");
+    gotoxy(3u, 5u); printf("REPAIRS 5 OF 5");
     gotoxy(4u, 7u); printf("STREAK %u", (uint16_t)streak);
     gotoxy(4u, 8u); printf("LONGEST %u", (uint16_t)longest_route);
     gotoxy(4u, 10u); printf("BONUS %u", bonus);
     gotoxy(4u, 11u); printf("SCORE "); story_print_score(score);
-    gotoxy(2u, 14u); printf("START NEXT SHIFT");
+    gotoxy(2u, 14u); printf("START NEXT AREA");
     gotoxy(5u, 16u); printf("B TO TITLE");
 }
 
@@ -580,10 +602,10 @@ void story_draw_results(
     int32_t score,
     bool has_continue
 ) BANKED {
-    gotoxy(5u, 1u); printf("STORY OVER");
+    gotoxy(5u, 1u); printf("DIVE ENDED");
     gotoxy(4u, 3u); printf("SCORE "); story_print_score(score);
-    gotoxy(3u, 5u); printf("SHIFT %u OF 5", (uint16_t)(shift + 1u));
-    gotoxy(4u, 6u); printf("JOBS %u OF 5", (uint16_t)jobs);
+    gotoxy(3u, 5u); printf("AREA %u OF 5", (uint16_t)(shift + 1u));
+    gotoxy(3u, 6u); printf("REPAIRS %u OF 5", (uint16_t)jobs);
     gotoxy(4u, 8u); printf("LONGEST %u", (uint16_t)longest_route);
     gotoxy(4u, 9u); printf("BEST STREAK %u", (uint16_t)best_streak);
     if (has_continue) {

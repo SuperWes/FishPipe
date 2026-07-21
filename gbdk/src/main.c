@@ -46,7 +46,8 @@
 
 #define TITLE_SEAWEED_LEFT_OAM_BASE 0u
 #define TITLE_SEAWEED_RIGHT_OAM_BASE 2u
-#define TITLE_SEAWEED_OAM_USED 4u
+#define TITLE_CURSOR_OAM_BASE 4u
+#define TITLE_OAM_USED 6u
 
 #define BOARD_TILE_X 9u
 #define BOARD_TILE_Y 5u
@@ -99,6 +100,13 @@
 #define TITLE_SEAWEED_FRAME_SHIFT 5u
 #define TITLE_SEAWEED_TILE_Y 14u
 #define TITLE_SEAWEED_CENTER_Y (15u * 8u)
+#define TITLE_CURSOR_PIXEL_X 80u
+#define TITLE_CURSOR_FIRST_PIXEL_Y 100u
+#define TITLE_CURSOR_PIXEL_STEP 8u
+#define TITLE_MENU_OPTION_COUNT 3u
+#define TITLE_MENU_ARCADE 0u
+#define TITLE_MENU_STORY 1u
+#define TITLE_MENU_SCORES 2u
 #define JUNK_ELIGIBLE_ROLL_SIDES 17u
 #define JUNK_ELIGIBLE_ROLL_WINS 3u
 #define JUNK_VARIANT 1u
@@ -226,6 +234,7 @@ static bool tutorial_moved;
 static bool tutorial_rotated;
 static bool tutorial_ready_to_fire;
 static bool story_map_to_ending;
+static uint8_t title_menu_selection;
 
 static void show_story_map(bool ending_next);
 static void show_story_briefing(void);
@@ -801,6 +810,7 @@ static void load_sprite_assets(void) {
 
 static void draw_title_sprites(void) {
     uint8_t frame;
+    uint8_t cursor_y;
 
     frame = (uint8_t)((frame_counter >> TITLE_SEAWEED_FRAME_SHIFT) & 1u);
     move_metasprite_ex(
@@ -819,11 +829,24 @@ static void draw_title_sprites(void) {
         (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + 152u),
         (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + TITLE_SEAWEED_CENTER_Y)
     );
-    hide_sprites_range(TITLE_SEAWEED_OAM_USED, MAX_HARDWARE_SPRITES);
+    cursor_y = (uint8_t)(
+        TITLE_CURSOR_FIRST_PIXEL_Y +
+        (title_menu_selection * TITLE_CURSOR_PIXEL_STEP)
+    );
+    move_metasprite_ex(
+        fish_metasprites[(frame_counter >> 4) & 1u],
+        FISH_SPRITE_TILE_BASE,
+        SPRITE_PALETTE_FISH,
+        TITLE_CURSOR_OAM_BASE,
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_X + TITLE_CURSOR_PIXEL_X),
+        (uint8_t)(DEVICE_SPRITE_PX_OFFSET_Y + cursor_y)
+    );
+    hide_sprites_range(TITLE_OAM_USED, MAX_HARDWARE_SPRITES);
 }
 
 static void show_title_screen(void) {
     DISPLAY_OFF;
+    title_menu_selection = TITLE_MENU_ARCADE;
     story_campaign_active = false;
     tutorial_active = false;
     hide_sprites_range(0u, MAX_HARDWARE_SPRITES);
@@ -864,13 +887,9 @@ static void show_title_screen(void) {
     }
     set_palette_region(0u, 0u, 8u, 1u, BKG_PALETTE_UI);
 
-    gotoxy(2u, 11u);
-    printf("A ARCADE  B STORY");
-    gotoxy(3u, 13u);
-    printf("BY WES AND TIM");
-    gotoxy(3u, 14u);
-    printf("SELECT SCORES");
-    set_palette_region(2u, 11u, 17u, 4u, BKG_PALETTE_UI);
+    story_draw_title_menu();
+    set_palette_region(10u, 12u, 7u, 3u, BKG_PALETTE_UI);
+    set_palette_region(3u, 16u, 14u, 1u, BKG_PALETTE_UI);
 
     game_state = GAME_TITLE;
     SHOW_BKG;
@@ -1250,7 +1269,7 @@ static void show_saved_scores_screen(void) {
         HIGH_SCORE_NO_RANK
     );
     gotoxy(3u, 16u);
-    printf("START TO TITLE");
+    printf("B/START TO TITLE");
 
     game_state = GAME_HIGH_SCORES;
     SHOW_BKG;
@@ -2037,12 +2056,23 @@ void main(void) {
         switch (game_state) {
             case GAME_TITLE:
                 draw_title_sprites();
-                if (pressed & J_SELECT) {
-                    show_saved_scores_screen();
-                } else if (pressed & J_B) {
-                    show_story_menu();
+                if (pressed & J_UP) {
+                    title_menu_selection = (title_menu_selection == 0u)
+                        ? (TITLE_MENU_OPTION_COUNT - 1u)
+                        : (uint8_t)(title_menu_selection - 1u);
+                } else if (pressed & J_DOWN) {
+                    ++title_menu_selection;
+                    if (title_menu_selection >= TITLE_MENU_OPTION_COUNT) {
+                        title_menu_selection = 0u;
+                    }
                 } else if (pressed & (J_A | J_START)) {
-                    start_game(MODE_ARCADE, false);
+                    if (title_menu_selection == TITLE_MENU_STORY) {
+                        show_story_menu();
+                    } else if (title_menu_selection == TITLE_MENU_SCORES) {
+                        show_saved_scores_screen();
+                    } else {
+                        start_game(MODE_ARCADE, false);
+                    }
                 }
                 break;
             case GAME_PLAYING:
@@ -2074,8 +2104,12 @@ void main(void) {
                 draw_game_sprites();
                 break;
             case GAME_OVER:
-            case GAME_HIGH_SCORES:
                 if (pressed & J_START) {
+                    show_title_screen();
+                }
+                break;
+            case GAME_HIGH_SCORES:
+                if (pressed & (J_B | J_START)) {
                     show_title_screen();
                 }
                 break;
